@@ -1,0 +1,29 @@
+# Vision-Anfrage an Python (Gegenstück: robotik/programme/beispiel_polyscope_vision.py)
+# In PolyScope: Programm > Erweitert > Script > "Datei" und diese Datei wählen,
+# oder die Zeilen einzeln als Script-/Zuweisungs-Knoten übernehmen (siehe README.md).
+#
+# Danach stehen in den Variablen slot1 .. slot4:
+#   0 = leer, 1 = Pluspol zur Kamera (bzw. plus links/oben),
+#   2 = Minuspol zur Kamera (bzw. plus rechts/unten), -1 = unsicher
+
+# 1. Anfrage stellen
+write_output_integer_register(12, 1)
+
+# 2. warten, bis Python fertig ist
+while read_input_integer_register(18) != 1:
+  sync()
+end
+
+# 3. Ergebnis abholen
+global slot1 = read_input_integer_register(19)
+global slot2 = read_input_integer_register(20)
+global slot3 = read_input_integer_register(21)
+global slot4 = read_input_integer_register(22)
+
+# 4. Anfrage zurücksetzen und warten, bis Python bereit ist
+write_output_integer_register(12, 0)
+while read_input_integer_register(18) != 0:
+  sync()
+end
+
+textmsg("Vision: ", [slot1, slot2, slot3, slot4])

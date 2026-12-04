@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+URSim_VIRTUAL-*/
+*.rar
+*.rar.sha256
+.remember/
+
+# Vision: Daten, Modelle, Referenzen (groß bzw. aufbauspezifisch)
+vision/daten/
+vision/modelle/
+vision/referenz/
+vision/slots.json
