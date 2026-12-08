@@ -124,6 +124,23 @@ class IOGripper(Gripper):
         self._switch(True)
 
 
+class InterpreterGripper(Gripper):
+    """Robotiq über das Pendant-Programm im Interpreter-Modus (PolyScope X: Knoten „Gripper Activate“ macht
+    rq_open_and_wait/rq_close_and_wait bekannt). In der Simulation sind das Attrappen mit textmsg.
+    senden: Funktion, die eine URScript-Zeile an den Interpreter schickt. Das Warten macht InterpreterRobot."""
+
+    def __init__(self, senden, sim=False):
+        self.senden, self.sim = senden, sim
+
+    def open(self):
+        print("  [Greifer] auf" + (" (Sim)" if self.sim else ""))
+        self.senden("rq_open_and_wait()")
+
+    def close(self):
+        print("  [Greifer] zu" + (" (Sim)" if self.sim else ""))
+        self.senden("rq_close_and_wait()")
+
+
 # Zimmer-Greifer mit eigenem URCap: dort meist über URScript-Funktionen oder Modbus.
 # Vor Ort Doku des URCaps prüfen und hier als eigene Klasse ergänzen.
 

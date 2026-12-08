@@ -12,5 +12,7 @@ for _stream in (sys.stdout, sys.stderr):
 from . import poses  # noqa: E402
 from .robot import Robot, StopRequested  # noqa: E402
 from .bridge import PolyScopeBridge  # noqa: E402
+from .interpreter import InterpreterFehler, InterpreterRobot, verbinden  # noqa: E402
 
-__all__ = ["Robot", "StopRequested", "PolyScopeBridge", "poses"]
+__all__ = ["Robot", "StopRequested", "PolyScopeBridge", "poses", "InterpreterRobot", "InterpreterFehler",
+           "verbinden"]
