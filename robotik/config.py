@@ -59,3 +59,13 @@ BACKE_DICKE_MM = 8             # Backe quer (Materialstärke)
 OEFFNUNG_MM = 50               # lichte Weite zwischen den Backen, geöffnet
 FREIRAUM_TOLERANZ_MM = 10      # so viel darf im Backenbereich über dem Boden liegen
 FREIRAUM_MAX_ANTEIL = 0.03     # Anteil der Pixel, die höher sein dürfen (Rauschen)
+
+# Bewegung / Ablage – MORGEN AM TRÄGER ANPASSEN
+ANFAHRT_MM = 80                # so weit über dem Griffpunkt wird angefahren
+DORN_HUB_MM = 70               # Weg beim Aufstecken (Fuß beginnt so weit über der Endlage)
+AUFSTECK_SPEED = 0.1           # Geschwindigkeitsfaktor beim Aufstecken
+RUECKZUG_MM = 60               # nach dem Loslassen so weit senkrecht hoch
+TRAEGER_NASE_IM_WERKZEUG = "+z"  # beim Einlernen von traeger_griff: Nase zeigt in diese Werkzeugrichtung
+TRAEGER_ANFAHRT_SEKTOR = (-180, 180)  # erlaubte Richtung des Werkzeugs am Träger (Grad, Base, gegen Uhrzeiger)
+HANDGELENK_MAX_GRAD = 170      # Handgelenk 3 darf sich so weit gegenüber den Zwischenposen drehen
+MAX_GELENKSPRUNG_LINEAR_GRAD = 30  # mehr Gelenkänderung bei einer kurzen Linearfahrt = Umklappen
