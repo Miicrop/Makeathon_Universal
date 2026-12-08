@@ -103,6 +103,17 @@ def sim_interpreter_starten(ip: str) -> None:
                             "(Roboter eingeschaltet, Bremsen gelöst)?")
 
 
+def greifer_tcp(is_sim: bool) -> np.ndarray:
+    """config.GREIFER_TCP als 4x4. Fehlt er: Simulation = Flansch, echter Roboter = Fehler."""
+    if config.GREIFER_TCP is None:
+        if is_sim:
+            print("  Hinweis: GREIFER_TCP nicht gesetzt – Simulation rechnet mit dem Flansch.")
+            return np.eye(4)
+        raise InterpreterFehler("config.GREIFER_TCP fehlt: TCP auf die Backenmitte vermessen und eintragen "
+                                "(sonst greift der Roboter mit dem Flansch statt den Backen).")
+    return pose_zu_matrix(config.GREIFER_TCP)
+
+
 class InterpreterRobot:
     """Gleiche Bedienung wie Robot (move_j, move_l, up, down, ...), aber über den Interpreter-Modus."""
 
@@ -113,6 +124,8 @@ class InterpreterRobot:
         self._stop = threading.Event()
         self._defekt = None
         self._zaehler = int(time.time()) % 100000 * 10
+        self._unterwegs = False         # Befehl gesendet, Quittung noch nicht da
+        self.tcp = greifer_tcp(self.is_sim)
         print(f"Interpreter: {self.ip} ({'Simulation' if self.is_sim else '!!! ECHTER ROBOTER !!!'}) ...")
         if interpreter is None:
             if self.is_sim and not _port_offen(self.ip, PORT):
@@ -122,10 +135,9 @@ class InterpreterRobot:
             from rtde_receive import RTDEReceiveInterface
             rr = RTDEReceiveInterface(self.ip)
         self.it, self.rr = interpreter, rr
-        self.tcp = pose_zu_matrix(config.GREIFER_TCP)
         self.gripper = InterpreterGripper(self._senden, sim=self.is_sim)
         self._senden(f"set_tcp({urscript_pose(self.tcp)})")
-        print(f"Verbunden. Geschwindigkeit {self.speed_factor:.0%}, TCP {np.round(config.GREIFER_TCP, 1)}")
+        print(f"Verbunden. Geschwindigkeit {self.speed_factor:.0%}, TCP {np.round(self.tcp[:3, 3], 1)} mm")
 
     # --- Verbindung ---------------------------------------------------------
     def _senden(self, zeile):
@@ -137,8 +149,13 @@ class InterpreterRobot:
         except InterpreterFehler as e:
             self._defekt = str(e)
             raise
+        except KeyboardInterrupt:       # Zeile evtl. schon in der Warteschlange
+            self.abbrechen()
+            raise
 
     def disconnect(self):
+        if self._unterwegs:             # nichts unbeaufsichtigt weiterlaufen lassen
+            self.abbrechen()
         for schritt in (self.it.schliessen, self.rr.disconnect):
             try:
                 schritt()
@@ -165,6 +182,7 @@ class InterpreterRobot:
             self.it.senden("abort", timeout=3)
         except Exception as e:   # noqa: BLE001
             print(f"  abort nicht bestätigt ({e}) – Roboter am Pendant stoppen!")
+        self._unterwegs = False
         self._defekt = self._defekt or "abgebrochen"
 
     # --- Zustand ------------------------------------------------------------
@@ -172,12 +190,14 @@ class InterpreterRobot:
         return poses.joints_to_deg(self.rr.getActualQ())
 
     def T_tcp(self) -> np.ndarray:
-        return fk(self.rr.getActualQ(), self.tcp)
+        """Ist-Pose des TCP (4x4 mm) vom Controller – mit seiner Kinematik-Kalibrierung, wie die Kamera-
+        Kalibrierung und movel. Nach set_tcp gilt GREIFER_TCP."""
+        p = self.rr.getActualTCPPose()
+        return pose_zu_matrix([v * 1000 for v in p[:3]] + list(p[3:]))
 
     def pose(self):
-        """TCP-Pose [x,y,z mm, roll,pitch,yaw Grad] (aus Gelenken + eigener Kinematik)."""
-        p = matrix_zu_pose(self.T_tcp())
-        return poses.tcp_from_robot([v / 1000 for v in p[:3]] + p[3:])
+        """TCP-Pose [x,y,z mm, roll,pitch,yaw Grad]."""
+        return poses.tcp_from_robot(self.rr.getActualTCPPose())
 
     def show(self):
         print("  Gelenke [°]:      ", fmt(self.joints()))
@@ -190,13 +210,29 @@ class InterpreterRobot:
         self._stop.set()
 
     # --- Warten ---------------------------------------------------------------
+    def _zustand_pruefen(self, text):
+        """Schutzstopp, Pause/Stopp am Pendant oder RTDE weg -> sofort Fehler statt Zeitlimit abwarten."""
+        grund = None
+        if not self.rr.isConnected():
+            grund = "RTDE-Verbindung unterbrochen"
+        elif self.rr.isProtectiveStopped() or self.rr.getSafetyMode() not in (1, 2):
+            grund = f"Schutzstopp/Sicherheitsstopp (Modus {self.rr.getSafetyMode()}) – am Pendant quittieren"
+        elif self.rr.getRuntimeState() != 2:
+            grund = f"Programm am Pendant läuft nicht (Pause/Stopp, Zustand {self.rr.getRuntimeState()})"
+        if grund:
+            self._unterwegs = False
+            self._defekt = grund
+            raise InterpreterFehler(f"{text}: {grund}")
+
     def _quittung_abwarten(self, text, fertig=None):
         """Quittungsregister setzen lassen und warten, bis es da ist (= alles davor ausgeführt)."""
         self._zaehler += 1
+        self._unterwegs = True
         self._senden(f"write_output_integer_register({config.QUITTUNG_REGISTER}, {self._zaehler})")
         ende = time.time() + config.INTERPRETER_TIMEOUT_S
         try:
             while self.rr.getOutputIntRegister(config.QUITTUNG_REGISTER) != self._zaehler:
+                self._zustand_pruefen(text)
                 if self._stop.is_set():
                     self._stop.clear()
                     self.abbrechen()
@@ -208,6 +244,7 @@ class InterpreterRobot:
         except KeyboardInterrupt:
             self.abbrechen()
             raise
+        self._unterwegs = False
         if fertig is not None:
             fertig()
 

@@ -13,6 +13,8 @@ class FakeRR:
         self.q = np.array(q, float)
         self.register = {}
         self.abrufe = 0
+        self.tcp_pose = [0.0] * 6         # wie getActualTCPPose: m + Rotationsvektor
+        self.safety_mode, self.runtime_state, self.verbunden, self.schutzstopp = 1, 2, True, False
 
     def getActualQ(self):
         self.abrufe += 1
@@ -20,6 +22,21 @@ class FakeRR:
 
     def getActualTCPSpeed(self):
         return [0.0] * 6
+
+    def getActualTCPPose(self):
+        return list(self.tcp_pose)
+
+    def getSafetyMode(self):
+        return self.safety_mode
+
+    def getRuntimeState(self):
+        return self.runtime_state
+
+    def isConnected(self):
+        return self.verbunden
+
+    def isProtectiveStopped(self):
+        return self.schutzstopp
 
     def getOutputIntRegister(self, nr):
         self.abrufe += 1
@@ -36,13 +53,19 @@ class FakeInterpreter:
     def __init__(self, rr=None, bewegt_sich=True, verzoegerung=2):
         self.rr, self.bewegt_sich, self.verzoegerung = rr, bewegt_sich, verzoegerung
         self.gesendet = []
+        self.unterbrechen_bei = None      # z. B. "movej": Strg+C beim Senden dieser Zeile
 
     def senden(self, zeile, timeout=30):
         self.gesendet.append(zeile)
+        if self.unterbrechen_bei and zeile.startswith(self.unterbrechen_bei):
+            raise KeyboardInterrupt
         if self.rr is not None and self.bewegt_sich:
             m = re.match(r"movej\(\[([^\]]+)\]", zeile)
             if m:
                 self.rr.q = np.array([float(v) for v in m.group(1).split(",")])
+            m = re.match(r"movel\(p\[([^\]]+)\]", zeile)
+            if m:
+                self.rr.tcp_pose = [float(v) for v in m.group(1).split(",")]
             m = re.match(r"write_output_integer_register\((\d+), (-?\d+)\)", zeile)
             if m:
                 self.rr.register[int(m.group(1))] = int(m.group(2))

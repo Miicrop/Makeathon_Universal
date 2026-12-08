@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # robotik/
 import numpy as np  # noqa: E402
 
 import config  # noqa: E402
-from bin_picking.geometrie import pose_zu_matrix, verschoben  # noqa: E402
+from bin_picking.geometrie import verschoben  # noqa: E402
 from bin_picking.greifen import griffe_berechnen, teil_pruefen  # noqa: E402
 from bin_picking.planung import bester_plan, traeger_teil  # noqa: E402
 from bin_picking import vorschau  # noqa: E402
@@ -30,7 +30,7 @@ from ur.robot import fmt  # noqa: E402
 FENSTER = "Bin-Picking"
 
 
-def posen_laden(kal, tcp) -> dict:
+def posen_laden(kal, tcp, is_sim=True) -> dict:
     """Fotopose aus der Kalibrierung, Zwischenposen und Träger aus poses.json (Gelenke + eigene Kinematik)."""
     from einlernen import pose_matrix
     if kal.fotopose_grad is None:
@@ -38,6 +38,10 @@ def posen_laden(kal, tcp) -> dict:
     fehlend = [n for n in ("ueber_kiste", "ueber_traeger", "traeger_griff") if n not in poses.load()]
     if fehlend:
         raise RuntimeError(f"Posen fehlen in poses.json: {', '.join(fehlend)} – mit einlernen.py anlegen.")
+    aus_sim = [n for n in ("ueber_kiste", "ueber_traeger", "traeger_griff") if poses.get(n).get("sim")]
+    if aus_sim and not is_sim:
+        raise RuntimeError(f"Posen {', '.join(aus_sim)} stammen aus der Simulation – am echten Roboter mit "
+                           "einlernen.py neu einlernen.")
     return {"q_foto": np.radians(kal.fotopose_grad),
             "q_ueber_kiste": np.array(poses.joints_to_rad(poses.get("ueber_kiste")["joints"])),
             "q_ueber_traeger": np.array(poses.joints_to_rad(poses.get("ueber_traeger")["joints"])),
@@ -48,6 +52,7 @@ def _fahrten(plan, posen):
     """Die Fahrten eines Zyklus: (Methode, Argument, Geschwindigkeit, Beschreibung)."""
     rueckzug = verschoben(plan.T_ablage, dz=config.RUECKZUG_MM)
     return [
+        ("greifer_auf", None, None, "Greifer auf"),
         ("move_j_rad", posen["q_ueber_kiste"], None, "über die Kiste"),
         ("move_j_rad", plan.q_ueber_griff, None, "über den Griff"),
         ("move_l_matrix", plan.T_griff, 0.3, "runter zum Griff"),
@@ -64,8 +69,19 @@ def _fahrten(plan, posen):
     ]
 
 
+def _frage(bestaetigen, text, erlaubt=("", "n", "q")):
+    """So lange fragen, bis eine erlaubte Antwort kommt (nur Enter = ja; 'j', Tippfehler usw. zählen nicht)."""
+    while True:
+        antwort = bestaetigen(text)
+        if antwort in erlaubt:
+            return antwort
+        print(f"  Bitte nur {' / '.join(a or 'Enter' for a in erlaubt)}.")
+
+
 def zyklus(robot, quelle, kal, tcp, posen, bestaetigen, trocken=False, schritt=False, zeigen=None) -> str:
     """Ein Durchlauf. Rückgabe: "abgelegt" | "geplant" (trocken) | "nichts" | "abgebrochen" | "ende"."""
+    if schritt and _frage(bestaetigen, "Fahrt in die Fotopose?  (Enter = ja, n/q = Ende)") != "":
+        return "abgebrochen"
     robot.move_j_rad(posen["q_foto"])
     try:
         kal.pruefe_fotopose(robot.joints())
@@ -104,7 +120,7 @@ def zyklus(robot, quelle, kal, tcp, posen, bestaetigen, trocken=False, schritt=F
                                      ["Enter = fahren, n = naechster Kandidat, q = Ende"]))
         print(f"Plan: Griff bei {fmt(plan.T_griff[:3, 3])} mm, Variante {plan.griff.variante}°, "
               f"Anfahrt Träger {plan.anfahrt_grad:.0f}°")
-        antwort = bestaetigen("Enter = fahren, n = nächster Kandidat, q = Ende")
+        antwort = _frage(bestaetigen, "Enter = fahren, n = nächster Kandidat, q = Ende")
         if antwort == "q":
             return "abgebrochen"
         if antwort == "n":
@@ -114,7 +130,7 @@ def zyklus(robot, quelle, kal, tcp, posen, bestaetigen, trocken=False, schritt=F
                 print(f"  (trocken) {text}")
                 continue
             if schritt and methode not in ("aufraeumen",):
-                if bestaetigen(f"Nächste Fahrt: {text}  (Enter = ja, q = Ende)") == "q":
+                if _frage(bestaetigen, f"Nächste Fahrt: {text}  (Enter = ja, n/q = Ende)") != "":
                     return "abgebrochen"
             if arg is None:
                 getattr(robot, methode)()
@@ -132,9 +148,12 @@ def main():
     from bin_picking.quelle import LabelQuelle, LiveQuelle
 
     trocken, schritt = "--trocken" in sys.argv, "--schritt" in sys.argv
-    tcp = pose_zu_matrix(config.GREIFER_TCP)
+    from ur.interpreter import greifer_tcp
+    from ur.robot import resolve_ip
+    is_sim = resolve_ip() == config.IP_SIM
+    tcp = greifer_tcp(is_sim)
     kal = Kalibrierung.laden()
-    posen = posen_laden(kal, tcp)
+    posen = posen_laden(kal, tcp, is_sim)
     quelle = LabelQuelle() if "--labels" in sys.argv else LiveQuelle()
 
     def zeigen(bild):
@@ -157,6 +176,10 @@ def main():
         from ur import verbinden
         robot = verbinden()
         ctx = robot
+        if _frage(bestaetigen, "Roboter fährt jetzt in die Fotopose. Arbeitsraum frei?  (Enter = ja, q = Ende)",
+                  ("", "q")) == "q":
+            robot.disconnect()
+            return
     try:
         while True:
             ergebnis = zyklus(robot, quelle, kal, tcp, posen, bestaetigen, trocken, schritt, zeigen)

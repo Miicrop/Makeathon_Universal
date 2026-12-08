@@ -47,7 +47,7 @@ ROBOTER_DH = {"d1": 162.5, "a2": -425.0, "a3": -392.2, "d4": 133.3, "d5": 99.7, 
 #            "rtde"        = ur_rtde-Steuerung (Roboter muss im Remote-Modus sein)
 STEUERUNG = "interpreter"
 # TCP des Greifers (Backenmitte) relativ zum Flansch: x,y,z mm + Rotationsvektor rad – MORGEN MESSEN
-GREIFER_TCP = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+GREIFER_TCP = None   # z. B. [0, 0, 150, 0, 0, 0]; None = Sim rechnet mit Flansch, echter Roboter verweigert
 INTERPRETER_TIMEOUT_S = 60    # so lange darf ein Befehl dauern
 QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (nicht gleichzeitig mit PolyScopeBridge)
 

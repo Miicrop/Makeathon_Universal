@@ -99,7 +99,8 @@ def plan_erstellen(griff, T_traeger_teil, q_ueber_kiste, q_ueber_traeger, tcp) -
             g.append(f"{name}: Gelenksprung {sprung:.0f}° bei der Linearfahrt")
     if not _im_sektor(p.anfahrt_grad, config.TRAEGER_ANFAHRT_SEKTOR):
         g.append(f"Anfahrt {p.anfahrt_grad:.0f}° außerhalb Sektor {config.TRAEGER_ANFAHRT_SEKTOR}")
-    p.kosten = float(np.abs(p.q_vor - np.asarray(q_ueber_traeger)).sum())
+    p.kosten = float(np.abs(p.q_vor - np.asarray(q_ueber_traeger)).sum()
+                     + np.abs(p.q_ueber_griff - np.asarray(q_ueber_kiste)).sum())
     return p
 
 

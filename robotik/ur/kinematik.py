@@ -77,13 +77,26 @@ def ik(T_base_tcp: np.ndarray, tcp: np.ndarray | None = None, dh: dict | None = 
     return loesungen
 
 
+def _gleiche_armstellung(q, q_nah):
+    """Ellbogen (Gelenk 3) und Handgelenk (Gelenk 5) klappen nicht auf die andere Seite."""
+    for i in (2, 4):
+        s_ref = np.sin(q_nah[i])
+        if abs(s_ref) > 1e-3 and np.sign(np.sin(q[i])) != np.sign(s_ref):
+            return False
+    return True
+
+
 def ik_naechste(T_base_tcp: np.ndarray, q_nah: Sequence[float], tcp: np.ndarray | None = None,
-                dh: dict | None = None, grenze_rad: float = 2 * np.pi) -> np.ndarray | None:
+                dh: dict | None = None, grenze_rad: float = 2 * np.pi,
+                gleiche_armstellung: bool = True) -> np.ndarray | None:
     """Die Lösung mit der kleinsten größten Gelenkabweichung zu q_nah. Jedes Gelenk wird um Vielfache von
-    2*pi verschoben, so nah wie möglich an q_nah, ohne +-grenze_rad zu verlassen. None = unerreichbar."""
+    2*pi verschoben, so nah wie möglich an q_nah, ohne +-grenze_rad zu verlassen. Mit gleiche_armstellung
+    nur Lösungen, bei denen Ellbogen und Handgelenk nicht umklappen. None = so nicht erreichbar."""
     q_nah = np.asarray(q_nah, float)
     beste, beste_abw = None, np.inf
     for q in ik(T_base_tcp, tcp, dh, q6_singulaer=float(_wrap(q_nah[5]))):
+        if gleiche_armstellung and not _gleiche_armstellung(q, q_nah):
+            continue
         q = q + 2 * np.pi * np.round((q_nah - q) / (2 * np.pi))
         for i in range(6):                      # in die Gelenkgrenzen zurückholen
             while q[i] > grenze_rad:

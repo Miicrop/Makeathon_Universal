@@ -35,6 +35,10 @@ def main():
     with r:
         r.speed(0.1)
         r.show()
+        from ur.kinematik import fk
+        abw = abs(fk(r.rr.getActualQ(), r.tcp)[:3, 3] - r.T_tcp()[:3, 3]).max()
+        print(f"  Nenn-Kinematik vs. Controller: {abw:.2f} mm (mehr als ~2 mm = Roboter-Kalibrierung weicht ab; "
+              "Träger dann unbedingt mit einlernen.py bei gleichem TCP einlernen)")
         if frage(f"\n{HUB_MM} mm hoch und zurück fahren?"):
             start = r.T_tcp()
             r.up(HUB_MM)

@@ -85,3 +85,11 @@ def test_blockierter_griff_wird_nicht_geplant(welt):
     griff0.gruende.append("Backe links blockiert")
     plan, alle = bester_plan([griff0, griff180], traeger_teil(T_tg), q_k, q_t, np.eye(4))
     assert len(alle) == 1 and plan is not None and plan.griff is griff180
+
+
+
+def test_kosten_mit_greifweg(welt):                        # Review C4
+    griff0, _, q_k, q_t, T_tg = welt
+    p = plan_erstellen(griff0, traeger_teil(T_tg), q_k, q_t, np.eye(4))
+    erwartet = np.abs(p.q_vor - q_t).sum() + np.abs(p.q_ueber_griff - q_k).sum()
+    assert np.isclose(p.kosten, erwartet)

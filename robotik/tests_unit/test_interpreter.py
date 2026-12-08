@@ -80,7 +80,8 @@ def test_tcp_wird_gesetzt():
     assert any(z.startswith("set_tcp(p[") for z in it.gesendet)
 
 
-def test_greifer_sendet_rq_befehle_am_echten():
+def test_greifer_sendet_rq_befehle_am_echten(monkeypatch):
+    monkeypatch.setattr(config, "GREIFER_TCP", [0, 0, 150, 0, 0, 0])
     rr = FakeRR(q=HOME_RAD)
     it = FakeInterpreter(rr)
     r = InterpreterRobot(target="192.168.0.100", interpreter=it, rr=rr)
@@ -92,3 +93,60 @@ def test_greifer_sendet_rq_befehle_am_echten():
 def test_joints_in_grad():
     r, _, _ = _robot()
     assert np.allclose(r.joints(), [0, -90, 90, -90, -90, 0])
+
+
+def test_real_ohne_tcp_verweigert(monkeypatch):           # Review C3
+    monkeypatch.setattr(config, "GREIFER_TCP", None)
+    rr = FakeRR(q=HOME_RAD)
+    with pytest.raises(InterpreterFehler, match="TCP"):
+        InterpreterRobot(target="192.168.0.100", interpreter=FakeInterpreter(rr), rr=rr)
+
+
+def test_sim_ohne_tcp_nimmt_flansch(monkeypatch):
+    monkeypatch.setattr(config, "GREIFER_TCP", None)
+    rr = FakeRR(q=HOME_RAD)
+    r = InterpreterRobot(target="sim", interpreter=FakeInterpreter(rr), rr=rr)
+    assert np.allclose(r.tcp, np.eye(4))
+
+
+def test_schutzstopp_bricht_sofort_ab(monkeypatch):       # Review I4
+    monkeypatch.setattr(config, "INTERPRETER_TIMEOUT_S", 30)
+    r, it, rr = _robot()
+    it.bewegt_sich = False
+    rr.schutzstopp = True
+    t0 = time.time()
+    with pytest.raises(InterpreterFehler, match="Schutzstopp"):
+        r.move_j_rad(ZIEL_RAD)
+    assert time.time() - t0 < 2
+
+
+def test_programm_pausiert_bricht_ab(monkeypatch):
+    monkeypatch.setattr(config, "INTERPRETER_TIMEOUT_S", 30)
+    r, it, rr = _robot()
+    it.bewegt_sich = False
+    rr.runtime_state = 4
+    with pytest.raises(InterpreterFehler, match="Pendant"):
+        r.move_j_rad(ZIEL_RAD)
+
+
+def test_strg_c_beim_senden_schickt_abort():              # Review I3
+    r, it, rr = _robot()
+    it.unterbrechen_bei = "movej"
+    with pytest.raises(KeyboardInterrupt):
+        r.move_j_rad(ZIEL_RAD)
+    assert it.gesendet[-1] == "abort"
+
+
+def test_disconnect_waehrend_fahrt_schickt_abort():
+    r, it, rr = _robot()
+    r._unterwegs = True
+    r.disconnect()
+    assert "abort" in it.gesendet
+
+
+def test_move_l_prueft_mit_controller_pose():              # Review I1
+    from bin_picking.geometrie import pose_zu_matrix
+    r, it, rr = _robot()
+    T = pose_zu_matrix([-400, -200, 300, 3.1, 0.1, 0.0])
+    r.move_l_matrix(T)                  # q bleibt im Fake stehen, die Controller-Pose stimmt
+    assert np.allclose(r.T_tcp()[:3, 3], [-400, -200, 300])

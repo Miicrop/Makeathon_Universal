@@ -184,8 +184,10 @@ Python dieses Programm selbst.
 **Ablauf vor Ort:**
 1. `tests/interpretertest.py real`: 20 mm hoch/runter und Greifer auf/zu. Wenn das klappt, läuft der Kanal.
 2. TCP auf die **Backenmitte** vermessen → `config.GREIFER_TCP` (mm + Rotationsvektor in rad, wie am Pendant).
+   Ohne Eintrag (`None`) verweigert das Programm am echten Roboter den Start. Denselben TCP am Pendant
+   aktiv schalten: `einlernen.py` speichert die Controller-Pose und warnt, wenn sie > 5 mm abweicht.
 3. Posen mit `einlernen.py` (▶, am Pendant joggen, Namen eingeben). Die drei Posen in `poses.json` sind
-   **Platzhalter aus der Simulation** und müssen neu eingelernt werden:
+   **Platzhalter aus der Simulation** (`"sim": true`, am echten Roboter gesperrt) und müssen neu eingelernt werden:
    - `ueber_kiste`: über der Kiste, Werkzeug senkrecht nach unten
    - `ueber_traeger`: über dem Warenträger, Werkzeug senkrecht nach unten
    - `traeger_griff`: Ein Teil von Hand ganz auf den Träger stecken und mit dem Roboter greifen: Werkzeug

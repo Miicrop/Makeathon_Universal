@@ -23,7 +23,7 @@ from collections.abc import Sequence
 import numpy as np
 
 import config
-from bin_picking.geometrie import matrix_zu_pose
+from bin_picking.geometrie import matrix_zu_pose, pose_zu_matrix
 from ur import poses
 from ur.kinematik import fk
 from ur.robot import fmt, resolve_ip
@@ -31,35 +31,52 @@ from ur.robot import fmt, resolve_ip
 NACHKOMMA = 4
 
 
-def pose_speichern(name: str, q_rad: Sequence[float], tcp: np.ndarray) -> dict:
-    """Gelenke (Grad) und daraus gerechneten TCP (mm, RPY Grad) unter name in poses.json speichern."""
+def pose_speichern(name: str, q_rad: Sequence[float], tcp: np.ndarray, tcp_ist=None, sim=False) -> dict:
+    """Gelenke (Grad) und daraus gerechneten TCP (mm, RPY Grad) unter name in poses.json speichern.
+    tcp_ist: getActualTCPPose() des Controllers (m + Rotationsvektor) – enthält seine Kinematik-Kalibrierung
+    und wird für die Lage bevorzugt. sim: Pose stammt aus der Simulation (am echten Roboter gesperrt)."""
     p = matrix_zu_pose(fk(q_rad, tcp))
     tcp_rpy = poses.tcp_from_robot([v / 1000 for v in p[:3]] + p[3:])
-    return poses.put(name, poses.joints_to_deg(q_rad), tcp_rpy, decimals=NACHKOMMA)
+    poses.put(name, poses.joints_to_deg(q_rad), tcp_rpy, decimals=NACHKOMMA)
+    alle = poses.load()
+    if tcp_ist is not None:
+        alle[name]["tcp_ist"] = [round(v * 1000, 3) for v in tcp_ist[:3]] + [round(v, 6) for v in tcp_ist[3:6]]
+    if sim:
+        alle[name]["sim"] = True
+    poses.save_all(alle)
+    return alle[name]
 
 
 def pose_matrix(name: str, tcp: np.ndarray) -> np.ndarray:
-    """4x4 (mm) der gespeicherten Pose, aus ihren Gelenken gerechnet."""
-    return fk(poses.joints_to_rad(poses.get(name)["joints"]), tcp)
+    """4x4 (mm) der gespeicherten Pose: Controller-Pose (tcp_ist), sonst aus den Gelenken gerechnet."""
+    eintrag = poses.get(name)
+    if "tcp_ist" in eintrag:
+        return pose_zu_matrix(eintrag["tcp_ist"])
+    return fk(poses.joints_to_rad(eintrag["joints"]), tcp)
 
 
 def main():
-    from bin_picking.geometrie import pose_zu_matrix
     from rtde_receive import RTDEReceiveInterface
+    from ur.interpreter import greifer_tcp
 
     ip = resolve_ip()
     print(f"Verbinde (nur lesen) mit {ip} ...")
     rr = RTDEReceiveInterface(ip)
-    tcp = pose_zu_matrix(config.GREIFER_TCP)
+    sim = ip == config.IP_SIM
+    tcp = greifer_tcp(sim)
     print(__doc__.split("Für das Bin-Picking")[1].split("Start mit")[0])
     print(f"TCP für die Rechnung: {config.GREIFER_TCP} (config.GREIFER_TCP)")
     while True:
         name = input("\nRoboter am Pendant hinfahren, dann Namen eingeben (leer = Ende): ").strip()
         if not name:
             return
-        q = rr.getActualQ()
-        e = pose_speichern(name, q, tcp)
+        q, ist = rr.getActualQ(), rr.getActualTCPPose()
+        e = pose_speichern(name, q, tcp, tcp_ist=ist, sim=sim)
+        abw = np.linalg.norm(fk(q, tcp)[:3, 3] - np.array(ist[:3]) * 1000)
         print(f"  gespeichert '{name}':  Gelenke {fmt(e['joints'])}   TCP {fmt(e['tcp'])}")
+        if abw > 5:
+            print(f"  ACHTUNG: Controller-TCP weicht {abw:.1f} mm von der Rechnung ab. Ist am Pendant derselbe TCP "
+                  "aktiv wie config.GREIFER_TCP? Sonst stimmt die Lage nicht – TCP angleichen und neu speichern.")
 
 
 if __name__ == "__main__":

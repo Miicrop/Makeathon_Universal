@@ -33,3 +33,19 @@ def test_ik_naechste_handgelenk_ueber_180():   # Review Focus 4
 
 def test_ik_unerreichbar():
     assert ik_naechste(pose_zu_matrix([2000, 0, 0, 0, 0, 0]), HOME) is None
+
+
+def test_ik_naechste_bleibt_in_armstellung():    # Review C4: kein Umklappen von Ellbogen/Handgelenk
+    from bin_picking.geometrie import rahmen
+    q_ref = np.radians([-296.6819, -46.7723, 90.7978, -134.0255, -90.0, -206.6819])   # ueber_kiste
+    T = fk(q_ref)
+    for gier in range(150, 181, 10):
+        w = np.radians(gier)
+        Rz = np.array([[np.cos(w), -np.sin(w), 0], [np.sin(w), np.cos(w), 0], [0, 0, 1]])
+        T2 = T.copy()
+        T2[:3, :3] = T[:3, :3] @ Rz
+        T2[2, 3] -= 100
+        q = ik_naechste(T2, q_ref)
+        if q is not None:
+            assert np.sign(np.sin(q[2])) == np.sign(np.sin(q_ref[2]))      # Ellbogen
+            assert np.sign(np.sin(q[4])) == np.sign(np.sin(q_ref[4]))      # Handgelenk
