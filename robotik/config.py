@@ -54,7 +54,7 @@ QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (
 # Griff (liegende Teile, von oben quer über den Balg) – MORGEN MIT DEN BACKEN ANPASSEN
 GRIFF_ABSTAND_FUSS_MM = 25     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt
 GRIFF_MAX_NEIGUNG = 25         # Grad: steilere Teile nicht greifen
-BACKE_BREITE_MM = 15           # Backe entlang der Teilachse
+BACKE_BREITE_MM = 18           # Backe entlang der Teilachse (gemessen an den grünen Backen)
 BACKE_DICKE_MM = 8             # Backe quer (Materialstärke)
 OEFFNUNG_MM = 50               # lichte Weite zwischen den Backen, geöffnet
 FREIRAUM_TOLERANZ_MM = 10      # so viel darf im Backenbereich über dem Boden liegen
