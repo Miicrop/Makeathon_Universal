@@ -38,6 +38,7 @@ EPOCHEN = 150
 BILDGROESSE = 1280
 BATCH = 8                   # bei "out of memory" auf der GPU verkleinern
 VAL_ANTEIL = 0.15
+KP_SIGMA = 0.10            # Toleranz der Keypoints im Training (0.05 = sehr streng, lernt langsam)
 
 # --- Erkennung --------------------------------------------------------------
 MIN_SICHERHEIT = 0.5    # Mindest-Konfidenz für ein Teil

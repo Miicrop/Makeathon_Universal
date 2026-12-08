@@ -11,6 +11,7 @@ URSim_VIRTUAL-*/
 vision/daten/datensatz/
 vision/daten/aussortiert/
 vision/modelle/
+vision/yolo11*.pt
 
 # Arbeitskopien (git worktree) und Plan-Arbeitsordner
 .claude/worktrees/
