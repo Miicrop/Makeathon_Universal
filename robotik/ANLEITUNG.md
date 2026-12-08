@@ -169,6 +169,46 @@ Register-Übersicht: `polyscope/README.md`.
 
 ---
 
+## 7. Bin-Picking Gummiteile (Interpreter-Modus, ohne Remote)
+
+Python steuert über ein laufendes Pendant-Programm im **Interpreter-Modus**. Der Roboter muss dafür **nicht**
+auf Remote Control. Entwurf: `docs/superpowers/specs/2026-12-08-bin-picking-design.md`.
+
+**Pendant-Programm (einmal anlegen, echter Roboter):** Knoten „Gripper Activate“ (Robotiq-URCap), darunter
+ein Script-Knoten `interpreter_mode()`. Programm starten, es wartet auf Befehle. In der Simulation startet
+Python dieses Programm selbst.
+
+> Solange das Interpreter-Programm läuft, **nicht** die Teach-GUI oder `Robot()` benutzen (das beendet es).
+> Posen stattdessen mit `einlernen.py` speichern (liest nur).
+
+**Ablauf vor Ort:**
+1. `tests/interpretertest.py real`: 20 mm hoch/runter und Greifer auf/zu. Wenn das klappt, läuft der Kanal.
+2. TCP auf die **Backenmitte** vermessen → `config.GREIFER_TCP` (mm + Rotationsvektor in rad, wie am Pendant).
+3. Posen mit `einlernen.py` (▶, am Pendant joggen, Namen eingeben). Die drei Posen in `poses.json` sind
+   **Platzhalter aus der Simulation** und müssen neu eingelernt werden:
+   - `ueber_kiste`: über der Kiste, Werkzeug senkrecht nach unten
+   - `ueber_traeger`: über dem Warenträger, Werkzeug senkrecht nach unten
+   - `traeger_griff`: Ein Teil von Hand ganz auf den Träger stecken und mit dem Roboter greifen: Werkzeug
+     waagerecht, Backen mittig um den Balg, `GRIFF_ABSTAND_FUSS_MM` über dem Fuß, die Nase zeigt vom Greifer weg
+     (`TRAEGER_NASE_IM_WERKZEUG = "+z"`). Greifer zu, Pose speichern.
+   - Die Fotopose kommt aus der Kalibrierung (`vision/daten/kalibrierung.json`).
+4. Parameter im Abschnitt „Bin-Picking“ von `config.py` an Backen und Träger anpassen (Griffabstand, Backenmaße,
+   `DORN_HUB_MM`, gesperrte Seiten am Träger über `TRAEGER_ANFAHRT_SEKTOR`).
+5. `programme/bin_picking_programm.py real --trocken`: rechnet und zeigt nur. Griffpunkt plausibel?
+6. `... real --schritt`: fährt, fragt aber vor **jeder** Fahrt. Geschwindigkeit `SPEED_REAL` (25 %).
+7. Danach ohne `--schritt`: eine Bestätigung pro Zyklus.
+
+Ohne Kamera/Modell testen: `--labels` nimmt die gelabelten Aufnahmen als „Erkennung“.
+
+| Meldung | Bedeutung |
+|---|---|
+| `Backe links/rechts blockiert` | Neben dem Teil liegt etwas höher als der Boden, wo die Backe hin muss |
+| `Lage stehend / kopfueber`, `Neigung …` | Nur liegende Teile werden gegriffen |
+| `Nase nicht sichtbar` | Drehung des Teils unbekannt → kann nicht richtig aufgesteckt werden |
+| `keine IK`, `Handgelenk …`, `Gelenksprung …` | Pose nicht (sauber) erreichbar; die andere Griffrichtung oder ein anderes Teil wird versucht |
+| `Anfahrt … außerhalb Sektor` | Der Greifer käme am Träger von einer gesperrten Seite |
+| `nicht in der Fotopose` | Roboter steht nicht exakt in der kalibrierten Fotopose → Foto wird nicht ausgewertet |
+
 ## move_j oder move_l?
 
 - **`move_j`** dreht alle Gelenke gleichzeitig zum Ziel. Das ist schnell und sicher, aber die Bahn

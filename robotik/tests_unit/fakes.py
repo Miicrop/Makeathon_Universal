@@ -52,6 +52,34 @@ class FakeInterpreter:
         pass
 
 
+class FakeRobot:
+    """Protokolliert Fahrten und Greiferbefehle; kommt an, außer bleibt_bei ist gesetzt."""
+
+    def __init__(self, q, bleibt_bei=None):
+        self.q = np.array(q, float)
+        self.bleibt_bei = bleibt_bei
+        self.fahrten = []
+
+    def joints(self):
+        return list(np.degrees(self.q))
+
+    def move_j_rad(self, q, speed=None):
+        self.fahrten.append(("move_j_rad", np.array(q)))
+        self.q = np.array(self.bleibt_bei if self.bleibt_bei is not None else q, float)
+
+    def move_l_matrix(self, T, speed=None):
+        self.fahrten.append(("move_l_matrix", np.array(T)))
+
+    def greifer_zu(self):
+        self.fahrten.append(("greifer_zu", None))
+
+    def greifer_auf(self):
+        self.fahrten.append(("greifer_auf", None))
+
+    def aufraeumen(self):
+        self.fahrten.append(("aufraeumen", None))
+
+
 class FakeServer:
     """TCP-Server auf einem freien Port: beantwortet jede Zeile mit self.antwort."""
 

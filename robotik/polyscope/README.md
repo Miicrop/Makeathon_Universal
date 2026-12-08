@@ -36,3 +36,14 @@ Für den Fall, dass der Roboter **am Pendant** programmiert wird und Python nur 
 
 `serve()` nutzt Slot 0 in beiden Richtungen für das Frage-Antwort-Spiel. Die Ergebnis-Ints
 liegen ab Slot 1, die Floats ab Slot 0.
+
+## Interpreter-Programm für Bin-Picking
+
+Für `programme/bin_picking_programm.py` fährt **Python**, das Pendant-Programm stellt nur den Kanal bereit:
+
+1. Knoten „Gripper Activate“ (Robotiq-URCap) – macht `rq_open_and_wait()` / `rq_close_and_wait()` bekannt
+2. Script-Knoten (Zeile): `interpreter_mode()`
+3. Programm starten. Python verbindet sich auf Port 30020 und schickt `movej`, `movel`, Greiferbefehle.
+
+Fertig-Meldungen laufen über `write_output_integer_register(19, …)` – nicht gleichzeitig mit der
+`PolyScopeBridge` verwenden. Test: `tests/interpretertest.py real`.
