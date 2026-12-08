@@ -38,3 +38,7 @@ IO_GRIPPER = {
     "second_pin": None,     # z. B. 1 für Zimmer/Pneumatik mit separatem "auf"-Signal, sonst None
     "switch_time_s": 0.3,   # Wartezeit nach dem Schalten
 }
+
+# --- Bin-Picking --------------------------------------------------------------
+# Roboter: UR5e (DH-Parameter in mm, morgen am Typenschild bestätigen)
+ROBOTER_DH = {"d1": 162.5, "a2": -425.0, "a3": -392.2, "d4": 133.3, "d5": 99.7, "d6": 99.6}
