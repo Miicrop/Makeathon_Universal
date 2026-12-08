@@ -171,45 +171,105 @@ Register-Übersicht: `polyscope/README.md`.
 
 ## 7. Bin-Picking Gummiteile (Interpreter-Modus, ohne Remote)
 
-Python steuert über ein laufendes Pendant-Programm im **Interpreter-Modus**. Der Roboter muss dafür **nicht**
-auf Remote Control. Entwurf: `docs/superpowers/specs/2026-12-08-bin-picking-design.md`.
+Python steuert den Roboter über ein laufendes Pendant-Programm im **Interpreter-Modus**. Der Roboter muss
+dafür **nicht** auf Remote Control. Hintergrund: `docs/superpowers/specs/2026-12-08-bin-picking-design.md`.
 
-**Pendant-Programm (einmal anlegen, echter Roboter):** Knoten „Gripper Activate“ (Robotiq-URCap), darunter
-ein Script-Knoten `interpreter_mode()`. Programm starten, es wartet auf Befehle. In der Simulation startet
-Python dieses Programm selbst.
+Skripte starten: in VS Code mit ▶ (dann gilt `config.TARGET`, für den echten Roboter auf `"real"` stellen)
+oder im Terminal aus dem Projektordner, z. B. `.\.venv\Scripts\python robotik\einlernen.py real`.
 
-> Solange das Interpreter-Programm läuft, **nicht** die Teach-GUI oder `Robot()` benutzen (das beendet es).
-> Posen stattdessen mit `einlernen.py` speichern (liest nur).
+> **Solange das Interpreter-Programm läuft:** nicht die Teach-GUI und kein `Robot()` benutzen, das beendet
+> es. Posen nur mit `einlernen.py` speichern (liest nur). Not-Aus in Reichweite.
 
-**Ablauf vor Ort:**
-1. `tests/interpretertest.py real`: 20 mm hoch/runter und Greifer auf/zu. Wenn das klappt, läuft der Kanal.
-2. TCP auf die **Backenmitte** vermessen → `config.GREIFER_TCP` (mm + Rotationsvektor in rad, wie am Pendant).
-   Ohne Eintrag (`None`) verweigert das Programm am echten Roboter den Start. Denselben TCP am Pendant
-   aktiv schalten: `einlernen.py` speichert die Controller-Pose und warnt, wenn sie > 5 mm abweicht.
-3. Posen mit `einlernen.py` (▶, am Pendant joggen, Namen eingeben). Die drei Posen in `poses.json` sind
-   **Platzhalter aus der Simulation** (`"sim": true`, am echten Roboter gesperrt) und müssen neu eingelernt werden:
-   - `ueber_kiste`: über der Kiste, Werkzeug senkrecht nach unten
-   - `ueber_traeger`: über dem Warenträger, Werkzeug senkrecht nach unten
-   - `traeger_griff`: Ein Teil von Hand ganz auf den Träger stecken und mit dem Roboter greifen: Werkzeug
-     waagerecht, Backen mittig um den Balg, `GRIFF_ABSTAND_FUSS_MM` über dem Fuß, die Nase zeigt vom Greifer weg
-     (`TRAEGER_NASE_IM_WERKZEUG = "+z"`). Greifer zu, Pose speichern.
-   - Die Fotopose kommt aus der Kalibrierung (`vision/daten/kalibrierung.json`).
-4. Parameter im Abschnitt „Bin-Picking“ von `config.py` an Backen und Träger anpassen (Griffabstand, Backenmaße,
-   `DORN_HUB_MM`, gesperrte Seiten am Träger über `TRAEGER_ANFAHRT_SEKTOR`).
-5. `programme/bin_picking_programm.py real --trocken`: rechnet und zeigt nur. Griffpunkt plausibel?
-6. `... real --schritt`: fährt, fragt aber vor **jeder** Fahrt. Geschwindigkeit `SPEED_REAL` (25 %).
-7. Danach ohne `--schritt`: eine Bestätigung pro Zyklus.
+### Schritt 1 – Pendant-Programm anlegen (einmal)
+- [ ] Neues Programm am Pendant
+- [ ] Knoten **„Gripper Activate“** (Robotiq-URCap) einfügen, damit sind die Greiferbefehle bekannt
+- [ ] Darunter ein **Script-Knoten** (Zeile) mit `interpreter_mode()`
+- [ ] Programm speichern und **starten**. Es bleibt stehen und wartet auf Befehle.
 
-Ohne Kamera/Modell testen: `--labels` nimmt die gelabelten Aufnahmen als „Erkennung“.
+### Schritt 2 – Verbindung testen
+- [ ] `robotik/tests/interpretertest.py real` starten
+- [ ] Erwartet: Position wird angezeigt, 20 mm hoch und zurück, Greifer auf/zu, „TEST ERFOLGREICH“
+- [ ] Die Zeile **„Nenn-Kinematik vs. Controller: … mm“** notieren. Über ~2 mm weicht die
+      Roboter-Kalibrierung von den Nennmaßen ab, dann den Träger unbedingt wie in Schritt 4 einlernen
+      (mit gleichem TCP am Pendant).
+- Wenn es hakt: läuft das Pendant-Programm? Dienst „Interpreter“ am Pendant freigegeben?
 
-| Meldung | Bedeutung |
+### Schritt 3 – TCP festlegen (Backenmitte)
+Der TCP muss **mittig zwischen den Backen** liegen, also dort, wo die Balgachse nach dem Schließen sitzt.
+Dort ist nichts zum Antippen, deshalb **messen statt 4-Punkt-Methode**.
+- [ ] **x = 0, y = 0** (symmetrische Backen)
+- [ ] **z** = Hand-E vom Flansch bis zur Fingerauflage (Datenblatt) + Backen bis zur Mitte des Bogens (CAD).
+      2–3 mm Fehler sind unkritisch, die Backen zentrieren den Balg selbst.
+- [ ] **Schließrichtung prüfen:** Am Pendant im **Werkzeug**-Koordinatensystem joggen (TCP mit
+      Drehung 0 aktiv). Bewegt sich der Greifer bei **+Y/−Y** in die Richtung, in der die Backen zufahren?
+  - ja → Drehung `0, 0, 0`
+  - nein, die Backen fahren entlang **X** zu → Drehung `rz = 90°`, also Rotationsvektor `0, 0, 1.5708`
+- [ ] In `robotik/config.py` eintragen, z. B. `GREIFER_TCP = [0, 0, 160, 0, 0, 0]`
+      (mm + Rotationsvektor in **rad**). Ohne Eintrag startet das Programm am echten Roboter nicht.
+- [ ] **Denselben TCP am Pendant** anlegen und aktiv schalten (wichtig für Schritt 4)
+- [ ] Kurztest am Pendant: um den TCP drehen (Werkzeug-RX/RY/RZ joggen). Die Backenmitte muss auf der
+      Stelle bleiben.
+
+### Schritt 4 – Posen einlernen
+`robotik/einlernen.py` starten, Roboter **am Pendant** hinjoggen, im Terminal den Namen eingeben. Die drei
+Posen in `poses.json` sind Platzhalter aus der Simulation (`"sim": true`) und werden am echten Roboter
+abgelehnt, bis sie hier neu gespeichert sind.
+- [ ] **`ueber_kiste`**: sicher über der Kiste, Werkzeug **senkrecht nach unten**, etwa 10–15 cm über dem
+      Kistenrand. Von hier fährt der Roboter zu jedem Griff hinunter.
+- [ ] **`ueber_traeger`**: sicher über dem Warenträger, Werkzeug **senkrecht nach unten**, etwa 15–20 cm
+      über der Dornspitze. Hier wird das Teil in der Luft um 90° gekippt, also genug Platz rundherum lassen.
+- [ ] **`traeger_griff`** (Endlage: Roboter hält ein fertig aufgestecktes Teil):
+  1. Ein Teil von Hand **ganz** auf den Träger stecken
+  2. Greifer auf, Werkzeug **waagerecht** hinjoggen
+  3. Backen **mittig um den Balg**, ca. 25 mm über dem Fuß (`GRIFF_ABSTAND_FUSS_MM`)
+  4. Die **Nase zeigt vom Greifer weg** (liegt auf der dem Roboter abgewandten Seite)
+  5. Greifer zu (am Pendant), dann `traeger_griff` speichern
+- [ ] Nach jedem Speichern auf die Warnung achten: „Controller-TCP weicht … mm ab“ → am Pendant ist ein
+      anderer TCP aktiv als in `config.py`. Angleichen und neu speichern.
+- Die Fotopose wird nicht eingelernt, sie kommt aus der Kalibrierung (`vision/daten/kalibrierung.json`).
+
+### Schritt 5 – Parameter anpassen (`robotik/config.py`, Abschnitt Bin-Picking)
+| Parameter | Bedeutung | Vorschlag |
+|---|---|---|
+| `GRIFF_ABSTAND_FUSS_MM` | Griffstelle auf der Achse, Abstand vom Fuß (wie beim Einlernen) | 25 |
+| `OEFFNUNG_MM`, `BACKE_BREITE_MM`, `BACKE_DICKE_MM` | Backenmaße für die Freiraumprüfung | 50 / 15 / 8 |
+| `DORN_HUB_MM` | Weg beim Aufstecken (Start so weit über der Endlage) | Dornhöhe + 10 |
+| `ANFAHRT_MM` | so weit über dem Griff wird angefahren | 80 |
+| `TRAEGER_ANFAHRT_SEKTOR` | erlaubte Richtungen am Träger (Grad, Base), z. B. Seite zum Gestell sperren | (-180, 180) = alle |
+| `SPEED_REAL` | Geschwindigkeit am echten Roboter | 0.25 |
+
+### Schritt 6 – Trockenlauf (fährt nur in die Fotopose)
+- [ ] `robotik/programme/bin_picking_programm.py real --trocken`
+- [ ] In der Vorschau prüfen:
+  - gelbes Kreuz auf dem Balg nahe am Fuß
+  - **cyan Pfeil entlang der Teilachse** (quer dazu → TCP-Drehung aus Schritt 3 falsch)
+  - grüne Backen-Rechtecke links und rechts neben dem Teil, nicht auf ihm
+  - im Terminal: Griffposition plausibel (z knapp über dem Kistenboden)
+
+### Schritt 7 – Erster echter Lauf
+- [ ] `... real --schritt`: fragt vor **jeder** Fahrt (Enter = ja, n/q = Ende), 25 % Geschwindigkeit
+- [ ] Hand am Not-Aus, besonders bei „runter zum Griff“ und „aufstecken“
+- [ ] Sitzt das Teil nicht richtig auf dem Dorn: `traeger_griff` neu einlernen bzw. `DORN_HUB_MM` anpassen
+
+### Schritt 8 – Normalbetrieb
+- [ ] `... real`: eine Bestätigung pro Zyklus (Enter = fahren, n = nächstes Teil, q = Ende)
+- [ ] Nichts greifbar → Kiste schütteln, Enter = neues Foto
+
+Ohne Kamera/Modell testen: `--labels` nimmt die gelabelten Aufnahmen als „Erkennung“, z. B. mit `sim`.
+
+### Meldungen
+| Meldung | Bedeutung / was tun |
 |---|---|
+| `GREIFER_TCP fehlt` | Schritt 3 |
+| `Posen … stammen aus der Simulation` / `Posen fehlen` | Schritt 4 |
+| `nicht in der Fotopose` | Roboter steht nicht exakt in der kalibrierten Fotopose, Foto wird nicht ausgewertet |
 | `Backe links/rechts blockiert` | Neben dem Teil liegt etwas höher als der Boden, wo die Backe hin muss |
 | `Lage stehend / kopfueber`, `Neigung …` | Nur liegende Teile werden gegriffen |
-| `Nase nicht sichtbar` | Drehung des Teils unbekannt → kann nicht richtig aufgesteckt werden |
-| `keine IK`, `Handgelenk …`, `Gelenksprung …` | Pose nicht (sauber) erreichbar; die andere Griffrichtung oder ein anderes Teil wird versucht |
+| `Nase nicht sichtbar` | Drehung des Teils unbekannt, kann nicht richtig aufgesteckt werden |
+| `keine IK`, `Handgelenk …`, `Gelenksprung …` | Pose nicht sauber erreichbar; andere Griffrichtung bzw. anderes Teil wird versucht |
 | `Anfahrt … außerhalb Sektor` | Der Greifer käme am Träger von einer gesperrten Seite |
-| `nicht in der Fotopose` | Roboter steht nicht exakt in der kalibrierten Fotopose → Foto wird nicht ausgewertet |
+| `Schutzstopp` / `Programm am Pendant läuft nicht` | Am Pendant quittieren, Interpreter-Programm neu starten, Python neu starten |
+| `Interpreter lehnt ab` / `Verbindung geschlossen` | Pendant-Programm läuft nicht mehr → neu starten |
 
 ## move_j oder move_l?
 
