@@ -136,7 +136,7 @@ class Vision:
 
     def _achse_3d(self, t, p, sicht, a):
         """Liegend/schräg: Oberfläche etwas innerhalb von Kopf und Fuß messen (an den Enden ist oft schon
-        Boden), um den Balgradius nach hinten auf die Achse schieben, auf volle Länge verlängern."""
+        Boden), um ACHSE_UNTER_OBERFLAECHE_MM nach hinten auf die Achse schieben, auf volle Länge verlängern."""
         innen = 0.25                                    # bei steilen Teilen sonst schon Deckel/Flansch
         stuetz = [p[0] + innen * (p[1] - p[0]), p[1] - innen * (p[1] - p[0])]
         r_px = max(3, 0.04 * np.linalg.norm(p[1] - p[0]))
@@ -146,7 +146,8 @@ class Vision:
             if z is None:
                 return
             oberflaeche.append(km.deprojizieren(u, v, z, a.intr))
-        # Achse liegt entlang des Sehstrahls R / sin(Winkel Strahl-Achse) hinter der Oberfläche.
+        # Achse liegt entlang des Sehstrahls R / sin(Winkel Strahl-Achse) hinter der Oberfläche. R ist nicht der
+        # Balgradius, sondern der gemessene Abstand Tiefenbild-Oberfläche -> Achse (Kamera misst die Wölbung zu tief).
         # Der Winkel hängt von der gesuchten Achse ab -> mit flacher Annahme starten, 4x nachbessern.
         verl = innen / (1 - 2 * innen)
         d = None
@@ -155,7 +156,7 @@ class Vision:
             for s in oberflaeche:
                 strahl = s / np.linalg.norm(s)
                 sin_w = 1.0 if d is None else np.sqrt(max(0.25, 1 - np.dot(strahl, d) ** 2))
-                punkte.append(s + config.BALG_RADIUS_MM / sin_w * strahl)
+                punkte.append(s + config.ACHSE_UNTER_OBERFLAECHE_MM / sin_w * strahl)
             ak, af = punkte
             kopf, fuss = ak - verl * (af - ak), af + verl * (af - ak)
             d = _einheit(fuss - kopf)

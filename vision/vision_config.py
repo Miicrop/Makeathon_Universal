@@ -30,7 +30,13 @@ KEYPOINTS = ["kopf", "fuss", "nase"]  # kopf = Mitte Oberseite (kleines Loch), f
 
 # --- Teil (aus dem CAD-Modell, grob) ----------------------------------------
 TEIL_LAENGE_MM = 63.0   # Kopf bis Fuß
-BALG_RADIUS_MM = 17.0   # Außenradius des Balgs (Oberfläche -> Achse)
+BALG_RADIUS_MM = 17.0   # Außenradius des Balgs (Oberfläche -> Achse), laut CAD 16,5-17 mm, Flansch 20-24 mm
+# Liegende Teile: Abstand gemessene Oberfläche im Tiefenbild -> Achse. Kleiner als BALG_RADIUS_MM, weil die
+# RealSense die schmale, gerippte Wölbung des Balgs ca. 7 mm zu tief misst (flache Flächen nur ~2 mm).
+# Bestimmt aus 125 liegenden Teilen (Hand-Labels, Fotopose, Kalibrierung): damit liegt die Achse im Median
+# ~18 mm über dem Kistenboden wie laut CAD. Gilt für die Fotopose (~660 mm Abstand, Blick senkrecht) –
+# bei anderer Fotopose/Beleuchtung neu bestimmen.
+ACHSE_UNTER_OBERFLAECHE_MM = 8.0
 
 # --- Training ---------------------------------------------------------------
 BASIS = "yolo11s-pose.pt"   # yolo11n-pose.pt = schneller/kleiner, yolo11s-pose.pt = genauer
