@@ -139,7 +139,8 @@ Eingabe: ein `Teil` aus der Vision plus die Kalibrierung. Ausgabe: Kandidaten-Gr
    gerade). Die Drehung um die Achse, also wo die Nase hinzeigt, kommt aus der Vision.
 6. **Freiraum für die Backen** im Tiefenbild (Kamerasystem): links und rechts vom Griffpunkt, quer zur
    Achse, je ein Rechteck in Backengröße bei geöffnetem Greifer (`BACKE_BREITE_MM`, `BACKE_TIEFE_MM`,
-   `OEFFNUNG_MM`). Darin darf nichts höher liegen als etwa die Achshöhe minus Toleranz. Das deckt
+   `OEFFNUNG_MM`). Weil die Backen bis zum Boden reichen, darf darin nichts deutlich höher liegen als der
+   Kistenboden neben dem Teil (Toleranz als Parameter). Das deckt
    Nachbarteile und die Kistenwand ab. Gerechnet wird mit der Aufnahme, aus der das Teil stammt
    (`Vision.letzte`).
 
@@ -232,13 +233,17 @@ einem Kommentar „morgen messen“.
 
 ## Offene Punkte für morgen vor Ort (keine Code-Fragen)
 
-- **Backenform:** Von oben kommen die Backen an einem liegenden Teil nur bis etwa auf Achshöhe herunter,
-  denn darunter liegt der Boden. Volle Halbschalen, die den Balg umschließen, passen deshalb nicht.
-  Flache konkave Backen (Bogen oder V, höchstens etwa 120° Umschlingung) zentrieren genauso. Geöffnet
-  bleiben beim Hand-E bei 34 mm Balg nur ca. 8 mm Luft pro Seite. Das reicht für 2–4 mm Messfehler, aber
-  die Backen dürfen kaum dicker werden.
+- **Backenform (Skizze vom Team):** Bogenförmige Aufsätze auf den vorhandenen 3D-Druck-Backen, die seitlich
+  bis zum Kistenboden reichen und unter der Balgmitte leicht nach innen greifen. Bedingung beim Herunterfahren:
+  Die engste Stelle der Bögen (an den Spitzen unten) muss im geöffneten Zustand weiter sein als der Balg
+  (ca. 34 mm + Messfehler), also Spitzenabstand geschlossen + 2 × Hub pro Backe ≥ ca. 40 mm. Nahe am Fuß
+  liegt der Balg auf dem größeren Flansch auf und schwebt ein paar Millimeter über dem Boden, das gibt
+  zusätzlich Platz. Die Griffhöhe (`GRIFF_Z_OFFSET_MM`) wird so gewählt, dass die Bogenspitzen knapp über dem
+  Boden enden. Den Boden liefert das Tiefenbild neben dem Teil.
+- Weil die Backen auch für eine andere Teilaufgabe dienen, gibt es zwei TCPs. Bin-Picking setzt seinen
+  eigenen (`GREIFER_TCP`) zu Beginn per `set_tcp`.
 - TCP vermessen und eintragen, Träger einlernen, `DORN_HUB_MM` am Träger abmessen.
-- Robotertyp für die IK (UR3e/5e/10e …) ablesen.
+- Robotertyp: UR5e (Annahme, morgen bestätigen). DH-Parameter als Konfiguration.
 
 ## Ausblick (nur wenn Zeit bleibt)
 
