@@ -12,8 +12,8 @@ Für den Fall, dass der Roboter **am Pendant** programmiert wird und Python nur 
 2. Am Pendant ein Programm bauen, das an der passenden Stelle die Anfrage stellt
    (Inhalt von `vision_anfrage.script`).
 3. Danach stehen in PolyScope die Variablen `slot1` … `slot4` bereit:
-   `0` = leer, `1` = Pluspol zur Kamera (bzw. plus links/oben), `2` = Minuspol zur Kamera (bzw. plus rechts/unten), `-1` = unsicher.
-   Damit z. B. per `If slot1 == 2` verzweigen (Zelle drehen) oder bei `-1` anhalten.
+   Was die Zahlen bedeuten, legt `vision_auswerten()` im Python-Skript fest.
+   Damit z. B. per `If slot1 == 2` verzweigen oder bei `-1` anhalten.
 
 ## Script am Pendant einbinden
 - **Variante A:** Datei per USB-Stick auf den Roboter kopieren und dann

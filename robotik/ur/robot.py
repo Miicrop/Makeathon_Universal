@@ -6,7 +6,7 @@ oder eine Liste von Zahlen:
     with Robot() as r:
         r.move_j("home")                          # Gelenkfahrt zu gespeicherter Pose
         r.move_j([0, -90, 90, -90, -90, 0])       # Gelenkwinkel in Grad
-        r.move_l("above_charger", dz=-50)         # linear, 50 mm unterhalb der Pose
+        r.move_l("above_part", dz=-50)           # linear, 50 mm unterhalb der Pose
         r.move_l([-300, 200, 150, 180, 0, 0])     # x,y,z mm + roll,pitch,yaw Grad
         r.down(30); r.gripper.close(); r.up(30)
 

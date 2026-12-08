@@ -22,7 +22,7 @@ VS Code nutzt die `.venv` automatisch (`.vscode/settings.json`).
 ```python
 with Robot() as r:
     r.move_j("home")
-    r.move_l("above_charger", dy=22)
+    r.move_l("above_part", dy=22)
     r.down(60); r.gripper.close(); r.up(60)
 ```
 

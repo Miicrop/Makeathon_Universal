@@ -2,9 +2,8 @@
 # In PolyScope: Programm > Erweitert > Script > "Datei" und diese Datei wählen,
 # oder die Zeilen einzeln als Script-/Zuweisungs-Knoten übernehmen (siehe README.md).
 #
-# Danach stehen in den Variablen slot1 .. slot4:
-#   0 = leer, 1 = Pluspol zur Kamera (bzw. plus links/oben),
-#   2 = Minuspol zur Kamera (bzw. plus rechts/unten), -1 = unsicher
+# Danach stehen in den Variablen slot1 .. slot4 die Werte aus vision_auswerten()
+# (Bedeutung legt das Python-Skript fest).
 
 # 1. Anfrage stellen
 write_output_integer_register(12, 1)

@@ -9,7 +9,7 @@ Ein Terminal brauchst du nicht.
 |----------------------------|--------------------|----------------------------------------------------------------------|
 | in **Python**              | in Python          | `Robot` + Vision-Funktion direkt im selben Programm (Abschnitt 4)    |
 | **am Pendant** (PolyScope) | in Python          | `PolyScopeBridge` liefert Ergebnisse an das Pendant-Programm (Abschnitt 6) |
-| in Python                  | Arduino / Sensoren | `Arduino` bzw. Roboter-I/Os (Abschnitt 5)                            |
+| in Python                  | Sensoren am Roboter | Roboter-I/Os (Abschnitt 5)                                          |
 
 ---
 
@@ -67,7 +67,7 @@ Bei `"io"` darunter in `IO_GRIPPER` den Ausgang (`pin`) eintragen und angeben, o
 **Neue Pose anlegen:**
 1. Arm hinbewegen: mit den Jog-Buttons (Schrittweite oben wählen), mit **Freedrive** von Hand
    oder am Pendant.
-2. Bei **Name** einen Namen eintragen, z. B. `above_charger`.
+2. Bei **Name** einen Namen eintragen, z. B. `above_part`.
 3. **Aktuelle Position speichern** klicken.
 
 **Pose auf schöne Werte bringen:**
@@ -93,8 +93,8 @@ Bei `"io"` darunter in `IO_GRIPPER` den Ausgang (`pin`) eintragen und angeben, o
 ```python
 with Robot() as r:
     r.move_j("home")                       # zu gespeicherter Pose (Gelenkfahrt)
-    r.move_l("above_charger")              # zu gespeicherter Pose (gerade Linie)
-    r.move_l("above_charger", dy=22)       # 22 mm in y versetzt, z. B. nächster Schacht
+    r.move_l("above_part")                 # zu gespeicherter Pose (gerade Linie)
+    r.move_l("above_part", dy=22)          # 22 mm in y versetzt
     r.down(60)                             # 60 mm nach unten
     r.gripper.close()
     r.up(60)
@@ -111,9 +111,6 @@ with Robot() as r:
 3. Mit ▶ starten. Ob Sim oder echt, entscheidet `TARGET` in `config.py`.
 
 **Strg+C** im Terminal stoppt den Arm sofort.
-
-Ein komplettes Beispiel steht in `programme/beispiel_pick_place.py`: Zellen nacheinander
-aufnehmen und in einen Lader setzen.
 
 ### Alle Befehle
 
@@ -134,7 +131,7 @@ aufnehmen und in einen Lader setzen.
 
 ---
 
-## 5. Ein-/Ausgänge und Arduino
+## 5. Ein-/Ausgänge
 
 ### Roboter-I/Os
 Für alles, was **am Roboter** angeschlossen ist (24 V): Elektromagnet, Ventil, Relais, Sensor,
@@ -151,28 +148,9 @@ r.wait_for_input(3, True, timeout=10)      # warten, bis Sensor auslöst (False 
 In der Teach-GUI zeigt der Bereich **I/O Roboter** alle Ein- und Ausgänge live an. Ausgänge
 schaltest du dort per Klick. Damit lässt sich vor Ort schnell die Verkabelung prüfen.
 
-### Arduino
-Für alles, was **am Laptop** per USB hängt. Sketch auf den Arduino laden:
-`arduino/makeathon_arduino/makeathon_arduino.ino`
-
-```python
-from ur import Arduino
-
-with Arduino() as a:              # Port wird automatisch gesucht, sonst Arduino("COM5")
-    a.set_pin(7, True)            # Pin 7 an (z. B. Relais -> Elektromagnet)
-    a.get_pin(2)                  # Pin 2 lesen -> True/False
-    a.get_analog(0)               # A0 lesen -> 0..1023
-    a.ask("PING")                 # beliebiger Befehl -> Antwort ("PONG")
-```
-Eigene Befehle im Sketch ergänzen und mit `a.ask("BEFEHL 1 2")` aufrufen.
-
-> Arduino direkt an einen **Roboter-Eingang**: Der Roboter arbeitet mit 24 V, der Arduino mit 5 V.
-> Dazwischen gehört ein Optokoppler oder ein Relais.
-
 ### Kamera
 Die Kamera hängt am Laptop und wird direkt in Python ausgewertet (Ordner `vision/`). Das Ergebnis
-gibst du als normalen Rückgabewert ins Roboterprogramm, z. B. `if battery_needs_flip(i): ...`
-oder als Koordinaten `r.move_l([x, y, z, 180, 0, 0])`.
+gibst du als normalen Rückgabewert ins Roboterprogramm, z. B. als Koordinaten `r.move_l([x, y, z, 180, 0, 0])`.
 
 ---
 
@@ -184,7 +162,7 @@ Register-Übersicht: `polyscope/README.md`.
 1. `programme/beispiel_polyscope_vision.py` mit ▶ starten. Es läuft dauerhaft und ruft bei jeder
    Anfrage `vision_auswerten()` auf. Dort kommt später die Kamera-Auswertung hin.
 2. Im Pendant-Programm an der passenden Stelle `polyscope/vision_anfrage.script` einbinden.
-3. Danach stehen in PolyScope `vision_flip`, `vision_x`, `vision_y`, `vision_z` bereit.
+3. Danach stehen in PolyScope `slot1` … `slot4` bereit (Werte aus `vision_auswerten()`).
 
 > Solange das Pendant-Programm läuft, **nicht** die Teach-GUI oder ein `Robot()`-Programm
 > starten. Das übernimmt den Roboter und beendet das Pendant-Programm.
@@ -211,8 +189,6 @@ Register-Übersicht: `polyscope/README.md`.
 | `Pose nicht erreichbar`                        | Die Position liegt außerhalb der Reichweite des Arms.                  |
 | Echter Roboter reagiert nicht auf Befehle      | PolyScope steht nicht auf **Remote Control**.                          |
 | GUI: „Roboter ist beschäftigt"                 | Die vorige Fahrt läuft noch. Warten oder STOP drücken.                 |
-| `Arduino nicht eindeutig gefunden`             | Port angeben, z. B. `Arduino("COM5")` (steht im Arduino-IDE unter Werkzeuge → Port). |
-| `Arduino antwortet nicht`                      | Ist der Sketch hochgeladen? Ist der serielle Monitor im Arduino-IDE noch offen? Der blockiert den Port. |
 | Pendant-Programm hängt bei der Vision-Anfrage  | Läuft `beispiel_polyscope_vision.py` auf dem Laptop?                   |
 
 **Nicht am Pendant fahren, während ein Skript oder die GUI fährt.** Das beendet das Steuerskript.

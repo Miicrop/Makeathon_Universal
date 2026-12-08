@@ -12,6 +12,5 @@ for _stream in (sys.stdout, sys.stderr):
 from . import poses  # noqa: E402
 from .robot import Robot, StopRequested  # noqa: E402
 from .bridge import PolyScopeBridge  # noqa: E402
-from .arduino import Arduino  # noqa: E402
 
-__all__ = ["Robot", "StopRequested", "PolyScopeBridge", "Arduino", "poses"]
+__all__ = ["Robot", "StopRequested", "PolyScopeBridge", "poses"]
