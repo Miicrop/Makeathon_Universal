@@ -92,8 +92,13 @@ im Greifer, **TCP am Pendant auf die Spitze** einstellen (Überstand ist egal, n
    (`s` = überspringen, `u` = zurück, `f` = fertig ab 3 Punkten).
 4. Restfehler prüfen (RMS < 2 mm gut, < 4 mm brauchbar) → **Enter** speichert
    `daten/kalibrierung.json` (inkl. Gelenkwinkel der Fotopose), `r` = neu.
-5. Prüfen: Roboter zurück in die Fotoposition, ins Bild klicken → Base-Koordinaten; mit der Spitze
-   hinfahren und vergleichen. Später erneut: `python kalibrieren.py --pruefen`.
+5. Prüfen: Roboter zurück in die Fotoposition → **Leertaste** (neues Foto). Dann die Spitze auf eine
+   beliebige Markerecke fahren → **`t`** zeigt die Abweichung in mm. Am ehrlichsten sind Ecken **ohne Pfeil**
+   (magenta), die wurden nicht zum Kalibrieren benutzt. Klick ins Bild = Base-Koordinaten des Punkts.
+   Später erneut: `python kalibrieren.py --pruefen`.
+
+Gleicht automatisch einen kleinen Maßstabsfehler der Kameratiefe aus (typisch ~1 %), wenn das den Fehler
+deutlich senkt. Gespeicherte Punkte neu auswerten ohne neu anzutippen: `python kalibrieren.py --neu-rechnen`.
 
 Ohne ur_rtde-Verbindung (oder mit `--manuell`): TCP-Position am Pendant ablesen (Koordinatensystem
 **Base**) und in der Konsole eingeben. Dann die Fotopose unbedingt fest speichern.

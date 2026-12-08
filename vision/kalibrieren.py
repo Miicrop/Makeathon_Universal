@@ -11,12 +11,13 @@ Ablauf (Start mit ▶; Argumente wie bei robotik: sim | real | IP, optional --ma
    (s = Marker überspringen, u = letzten Punkt zurücknehmen). Platte dabei nicht verschieben!
 3. Nach dem letzten Marker (oder f bei >= 3 Punkten) wird gerechnet und gespeichert. Restfehler pro Punkt
    in mm wird angezeigt.
-4. Prüfen: Roboter zurück in die Fotoposition, ins Bild klicken -> Base-Koordinaten des Punkts.
-   Mit der Spitze hinfahren und vergleichen.
+4. Prüfen: Roboter zurück in die Fotoposition -> Leertaste (neues Foto). Dann die Spitze auf eine beliebige
+   Markerecke fahren (am besten eine OHNE Pfeil, die ist unabhängig) -> t zeigt die Abweichung in mm.
 
 --manuell: ohne ur_rtde; die TCP-Position wird vom Pendant abgelesen und in der Konsole eingegeben
            (Pendant muss die Position im Koordinatensystem „Base“ anzeigen).
 --pruefen: vorhandene Kalibrierung laden und direkt Schritt 4.
+--neu-rechnen: gespeicherte Punkte neu auswerten (ohne Kamera/Roboter, ohne neu anzutippen).
 
 Verwendung im Code:
     from kalibrieren import Kalibrierung
@@ -44,7 +45,7 @@ GELB, GRUEN, ROT, OFFEN = (0, 220, 255), (0, 200, 0), (0, 0, 255), (255, 0, 255)
 # --- Ergebnis laden / anwenden -----------------------------------------------
 @dataclass
 class Kalibrierung:
-    T: np.ndarray                    # 4x4, mm: p_base = T @ [p_kamera, 1]
+    T: np.ndarray                    # 4x4, mm: p_base = T @ [p_kamera, 1] (3x3-Teil = Skala * Rotation)
     fotopose_grad: list | None       # Gelenkwinkel der Fotopose (None = unbekannt, manuell kalibriert)
     rms_mm: float
 
@@ -62,7 +63,8 @@ class Kalibrierung:
 
     def rotation(self, R_kamera):
         """Ausrichtung (3x3) Kamerasystem -> Roboterbasis."""
-        return self.T[:3, :3] @ np.asarray(R_kamera, float)
+        M = self.T[:3, :3]
+        return (M / np.cbrt(np.linalg.det(M))) @ np.asarray(R_kamera, float)   # evtl. Skala herausrechnen
 
     def pruefe_fotopose(self, gelenke_grad):
         """Die Kalibrierung gilt nur in der Fotopose: Abweichung prüfen, sonst Fehler."""
@@ -87,6 +89,20 @@ def starre_transformation(p_kam, p_base):
     return T
 
 
+def aehnliche_transformation(p_kam, p_base):
+    """Wie starre_transformation, zusätzlich mit einem Skalierungsfaktor s (Umeyama):
+    p_base ≈ s * R @ p_kam + t. Gleicht einen kleinen Maßstabsfehler der Kameratiefe aus."""
+    a, b = np.asarray(p_kam, float), np.asarray(p_base, float)
+    ca, cb = a.mean(0), b.mean(0)
+    U, S, Vt = np.linalg.svd((a - ca).T @ (b - cb))
+    D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))])
+    R = Vt.T @ D @ U.T
+    skala = np.trace(np.diag(S) @ D) / np.sum((a - ca) ** 2)
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = skala * R, cb - skala * R @ ca
+    return T, float(skala)
+
+
 def ebene_anpassen(punkte):
     """Ebene durch Punkte (N x 3): (Schwerpunkt, Normale). Ein Durchgang Ausreißer (> 3 mm) entfernen."""
     for _ in range(2):
@@ -100,7 +116,7 @@ def ebene_anpassen(punkte):
     return c, n
 
 
-def ecke_3d(ecken_px, tiefe, intr):
+def ecke_3d(ecken_px, tiefe, intr, index=0):
     """3D-Punkt (mm, Kamerasystem) der Antipp-Ecke eines Markers.
 
     Statt der Tiefe genau an der Ecke (Kante, evtl. Klotzrand) wird eine Ebene durch die Tiefe INNERHALB
@@ -118,7 +134,7 @@ def ecke_3d(ecken_px, tiefe, intr):
     z = tiefe[v, u].astype(float)
     pts = np.stack([(u - intr["ppx"]) / intr["fx"] * z, (v - intr["ppy"]) / intr["fy"] * z, z], 1)
     c, n = ebene_anpassen(pts)
-    eu, ev = ecken_px[0]
+    eu, ev = ecken_px[index]
     strahl = np.array([(eu - intr["ppx"]) / intr["fx"], (ev - intr["ppy"]) / intr["fy"], 1.0])
     nenner = n @ strahl
     if abs(nenner) < 1e-6:
@@ -159,9 +175,40 @@ class RoboterLesen:
             print(f"Keine Verbindung zum Roboter ({e}).\n-> Manueller Modus: Werte vom Pendant eingeben "
                   "(Koordinatensystem Base).")
 
-    def tcp_mm(self):
+    def daten_aktuell(self):
+        """True, wenn der RTDE-Datenstrom läuft (Zeitstempel zählt hoch). Hängt er, wird neu verbunden.
+
+        ur_rtde liefert bei einem hängenden Strom ohne Fehlermeldung immer den letzten Wert weiter –
+        z. B. nachdem am Pendant Freedrive/Bewegen umgeschaltet wurde.
+        """
+        for versuch in range(3):
+            try:
+                t0 = self.rr.getTimestamp()
+                time.sleep(0.1)
+                if self.rr.isConnected() and self.rr.getTimestamp() > t0:
+                    return True
+                print("  Roboterdaten hängen (Zeitstempel steht) -> verbinde neu ...")
+                self.rr.reconnect()
+                time.sleep(0.5)
+            except RuntimeError as e:
+                print(f"  Neuverbinden fehlgeschlagen ({e}).")
+                time.sleep(0.5)
+        return False
+
+    def live_text(self):
+        """Kurztext mit der aktuellen TCP-Position für die Anzeige (ohne Prüfung, schnell)."""
+        if self.rr is None:
+            return "manuell: Position vom Pendant (Base) eingeben"
+        p = np.array(self.rr.getActualTCPPose()[:3]) * 1000
+        return f"TCP live: x {p[0]:.1f}  y {p[1]:.1f}  z {p[2]:.1f} mm   (t = {self.rr.getTimestamp():.1f} s)"
+
+    def tcp(self):
+        """(Position mm, Rotationsvektor rad oder None) des TCP in Base; None bei Abbruch."""
         if self.rr is not None:
-            return np.array(self.rr.getActualTCPPose()[:3]) * 1000
+            if self.daten_aktuell():
+                pose = self.rr.getActualTCPPose()
+                return np.array(pose[:3]) * 1000, np.array(pose[3:])
+            print("  Keine aktuellen Roboterdaten -> Position bitte vom Pendant ablesen.")
         while True:
             text = input("  TCP-Position vom Pendant „x y z“ in mm (leer = abbrechen): ").replace(",", " ")
             if not text.strip():
@@ -169,7 +216,7 @@ class RoboterLesen:
             try:
                 werte = [float(w) for w in text.split()]
                 if len(werte) == 3:
-                    return np.array(werte)
+                    return np.array(werte), None
             except ValueError:
                 pass
             print("  Bitte drei Zahlen, z. B.: -412.5 133.0 85.2")
@@ -244,6 +291,7 @@ def antippen(a, marker, p_kam, roboter):
         zeilen = ([f"Spitze auf Ecke von ID {aktuell} -> Enter   (s = ueberspringen, u = zurueck, q = Ende)"]
                   if aktuell is not None else [])
         zeilen.append(f"{len(paare)} Punkte" + ("   f = fertig rechnen" if len(paare) >= 3 else ""))
+        zeilen.append(roboter.live_text())   # muss sich beim Verfahren ändern, sonst hängt die Verbindung
         anzeigen(FENSTER, zeichnen(a.farbe, marker, p_kam, aktuell, paare.keys(), zeilen=zeilen))
         if aktuell is None and len(paare) >= 3:
             return paare
@@ -260,30 +308,84 @@ def antippen(a, marker, p_kam, roboter):
             print(f"  ID {aktuell} übersprungen.")
             i += 1
         elif k == 13 and aktuell is not None:
-            p_base = roboter.tcp_mm()
-            if p_base is None:
+            tcp = roboter.tcp()
+            if tcp is None:
                 continue
-            paare[aktuell] = (p_kam[aktuell], p_base)
+            p_base, rotvec = tcp
+            gleich = [m for m, v in paare.items() if np.linalg.norm(v[1] - p_base) < 5]
+            if gleich:
+                print(f"  ABGELEHNT: Position fast gleich wie bei ID {gleich[0]} ({np.round(p_base, 1)} mm). "
+                      "Spitze wirklich auf die neue Ecke gefahren? Ändert sich „TCP live“ im Bild?")
+                continue
+            paare[aktuell] = (p_kam[aktuell], p_base, rotvec)
             print(f"  ID {aktuell}: Base {np.round(p_base, 1)} mm")
             i += 1
         elif aktuell is None and k in (13, ord("s")):
             print("  Mindestens 3 Punkte nötig – mit u zurück und weitere Marker antippen.")
 
 
+def werkzeug_pruefen(a, b, rotvecs, rms_aktuell):
+    """Werkzeugneigung beim Antippen prüfen und schätzen, wie weit der TCP neben der Spitze liegt.
+
+    Sitzt der TCP nicht genau auf der Spitze, entsteht bei unterschiedlicher Neigung ein Fehler von
+    Abstand × sin(Winkel) – z. B. 100 mm daneben und 15° anders geneigt -> 26 mm Fehler.
+    Modell: Spitze_i = p_i + R_i @ d (d = Versatz TCP -> Spitze im Werkzeugsystem, unbekannt).
+    """
+    if any(r is None for r in rotvecs):
+        return
+    Rs = [cv2.Rodrigues(np.asarray(r, float))[0] for r in rotvecs]
+    winkel = max(np.degrees(np.arccos(np.clip((np.trace(Ri.T @ Rj) - 1) / 2, -1, 1)))
+                 for Ri in Rs for Rj in Rs)
+    print(f"Werkzeugneigung: größter Unterschied zwischen den Punkten {winkel:.1f}°")
+    if winkel < 3:
+        return
+    print("  Hinweis: Beim Antippen das Werkzeug möglichst immer gleich (senkrecht) halten.")
+    if winkel < 8 or len(rotvecs) < 5:
+        return
+    d = np.zeros(3)
+    for _ in range(300):
+        spitze = b + np.einsum("nij,j->ni", Rs, d)
+        T = starre_transformation(a, spitze)
+        ziel = a @ T[:3, :3].T + T[:3, 3]
+        d = np.mean([Ri.T @ (z - p) for Ri, z, p in zip(Rs, ziel, b)], axis=0)
+    spitze = b + np.einsum("nij,j->ni", Rs, d)
+    T = starre_transformation(a, spitze)
+    rest = np.linalg.norm(a @ T[:3, :3].T + T[:3, 3] - spitze, axis=1)
+    rms = np.sqrt(np.mean(rest ** 2))
+    print(f"  Schätzung: Spitze liegt {np.linalg.norm(d):.0f} mm neben dem TCP (Werkzeugsystem x {d[0]:.0f}, "
+          f"y {d[1]:.0f}, z {d[2]:.0f} mm). Mit dieser Korrektur wäre der RMS {rms:.1f} mm.")
+    if np.linalg.norm(d) > 5 and rms < 0.6 * rms_aktuell:
+        print("  -> Sehr wahrscheinlich stimmt der TCP nicht. TCP am Pendant korrigieren und neu kalibrieren.")
+    else:
+        print("  -> Kein Hinweis auf einen falschen TCP (die Korrektur bringt keine deutliche Verbesserung).")
+
+
 def auswerten(paare):
     ids = list(paare)
     a = np.array([paare[m][0] for m in ids])
     b = np.array([paare[m][1] for m in ids])
+    def restfehler(T):
+        r = np.linalg.norm((a @ T[:3, :3].T + T[:3, 3]) - b, axis=1)
+        return r, float(np.sqrt(np.mean(r ** 2)))
+
     T = starre_transformation(a, b)
-    rest = np.linalg.norm((a @ T[:3, :3].T + T[:3, 3]) - b, axis=1)
+    rest, rms = restfehler(T)
+    if len(ids) >= 5:   # mit genug Punkten: Maßstabsfehler der Kameratiefe mit ausgleichen, wenn es sich lohnt
+        T_s, skala = aehnliche_transformation(a, b)
+        rest_s, rms_s = restfehler(T_s)
+        print(f"\nOhne Maßstab: RMS {rms:.1f} mm. Mit Maßstab {skala:.4f} "
+              f"(Kamera misst {abs(1 - skala):.1%} zu {'groß' if skala < 1 else 'klein'}): RMS {rms_s:.1f} mm")
+        if 0.97 < skala < 1.03 and rms_s < 0.8 * rms:
+            print("-> Maßstab wird verwendet.")
+            T, rest, rms = T_s, rest_s, rms_s
     fehler = dict(zip(ids, rest))
-    rms = float(np.sqrt(np.mean(rest ** 2)))
     print("\nRestfehler pro Punkt:")
     for m in ids:
         print(f"  ID {m}: {fehler[m]:5.1f} mm")
     print(f"RMS: {rms:.1f} mm, max: {rest.max():.1f} mm")
     if len(ids) == 3:
         print("Hinweis: Mit genau 3 Punkten ist der Restfehler kaum aussagekräftig – besser 5–6 Punkte.")
+    werkzeug_pruefen(a, b, [paare[m][2] for m in ids], rms)
     hoehe = np.ptp(b[:, 2])
     if hoehe < 20:
         print(f"Hinweis: Alle Punkte liegen fast auf einer Höhe ({hoehe:.0f} mm Unterschied). Für eine "
@@ -306,31 +408,91 @@ def speichern(T, rms, paare, fehler, gelenke, a):
         "rms_mm": round(rms, 2),
         "fotopose_gelenke_grad": None if gelenke is None else [round(g, 3) for g in gelenke],
         "punkte": {str(m): {"kamera_mm": np.round(p[0], 2).tolist(), "base_mm": np.round(p[1], 2).tolist(),
+                            "tcp_rotvec": None if p[2] is None else np.round(p[2], 5).tolist(),
                             "fehler_mm": round(float(fehler[m]), 2)} for m, p in paare.items()},
         "datum": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
     config.KALIBRIERUNG.write_text(json.dumps(daten, indent=2))
-    cv2.imwrite(str(config.KALIBRIERUNG.with_name("kalibrierung_foto.png")), a.farbe)
+    if a is not None:
+        cv2.imwrite(str(config.KALIBRIERUNG.with_name("kalibrierung_foto.png")), a.farbe)
     print(f"Gespeichert: {config.KALIBRIERUNG}")
     if gelenke is None:
         print("Hinweis: Fotopose unbekannt (manueller Modus) – die Fotoposition unbedingt als feste Pose "
               "am Pendant/in poses.json speichern und immer genau diese anfahren.")
 
 
-def pruefen(kamera, kal):
-    """Ins Bild klicken -> Base-Koordinaten. Leertaste = neues Bild, q = Ende."""
+def bild_zustand(a, kal, roboter):
+    """Statuszeile: Tiefe vorhanden? Roboter in der Fotopose?"""
+    gueltig = a.tiefe[a.tiefe > 0] if a.tiefe is not None else np.array([])
+    anteil = gueltig.size / max(1, a.farbe.shape[0] * a.farbe.shape[1])
+    text = f"Tiefe gueltig {anteil:.0%}"
+    if gueltig.size:
+        text += f", Abstand ca. {np.median(gueltig):.0f} mm"
+    if anteil < 0.3:
+        text += "  -> kaum Tiefe: Kamera zu nah (< 30 cm)? Roboter in die Fotopose, dann Leertaste"
+    if roboter is not None and roboter.rr is not None and kal.fotopose_grad is not None:
+        try:
+            kal.pruefe_fotopose(roboter.gelenke_grad())
+        except RuntimeError:
+            text += "  ACHTUNG: nicht in der Fotopose!"
+    return text
+
+
+def alle_ecken(a):
+    """Alle 4 Ecken aller sichtbaren Marker in 3D (Kamerasystem): [(id, ecke, p_kam, px)]."""
+    ecken = []
+    for mid, e in marker_finden(a.farbe).items():
+        for i in range(4):
+            p = ecke_3d(e, a.tiefe, a.intr, i)
+            if p is not None:
+                ecken.append((mid, i, p, e[i]))
+    return ecken
+
+
+def ecken_test(kal, ecken, roboter):
+    """Spitze steht auf einer Markerecke -> Abweichung zur Vorhersage der Kalibrierung."""
+    if not ecken:
+        return ["Keine Markerecken im Foto - in der Fotopose Leertaste druecken"]
+    tcp = roboter.tcp()
+    if tcp is None:
+        return ["abgebrochen"]
+    p = tcp[0]
+    abst = [np.linalg.norm(kal.punkt(pk) - p) for _, _, pk, _ in ecken]
+    j = int(np.argmin(abst))
+    mid, i, pk, _ = ecken[j]
+    if abst[j] > 30:
+        return [f"Keine Markerecke in der Naehe der Spitze (naechste {abst[j]:.0f} mm entfernt)"]
+    dx, dy, dz = p - kal.punkt(pk)
+    art = "Pfeil-Ecke, wurde zum Kalibrieren benutzt" if i == 0 else "unabhaengige Ecke"
+    print(f"  Test ID {mid} Ecke {i} ({art}): Abweichung {abst[j]:.1f} mm  "
+          f"(dx {dx:.1f}, dy {dy:.1f}, dz {dz:.1f})")
+    return [f"Test ID {mid} Ecke {i}: Abweichung {abst[j]:.1f} mm  (dx {dx:.1f} dy {dy:.1f} dz {dz:.1f})"]
+
+
+def pruefen(kamera, kal, roboter=None):
+    """Genauigkeit prüfen.
+
+    t: Spitze auf eine beliebige Markerecke fahren, t drücken -> Abweichung in mm. Ecken ohne Pfeil sind
+       unabhängig von der Kalibrierung und daher der ehrlichste Test.
+    Klick: Base-Koordinaten des angeklickten Punkts.
+    Leertaste: neues Foto (Roboter muss dafür in der Fotopose stehen). q: Ende.
+    """
     klick = {"f": 1.0, "px": None, "neu": False}
 
     def maus(ereignis, x, y, *_):
         if ereignis == cv2.EVENT_LBUTTONDOWN:
             klick["px"], klick["neu"] = (x / klick["f"], y / klick["f"]), True
 
-    print("\nPrüfen: Roboter in die Fotoposition, ins Bild klicken -> Base-Koordinaten. "
-          "Mit der Spitze hinfahren und vergleichen. Leertaste = neues Bild, q = Ende.")
+    print("\nPrüfen: Roboter in der Fotopose -> Leertaste (neues Foto). Dann die Spitze auf eine beliebige "
+          "Markerecke fahren -> t zeigt die Abweichung in mm. Am besten Ecken OHNE Pfeil nehmen "
+          "(unabhängiger Test). Klick ins Bild = Base-Koordinaten. q = Ende.")
     a = kamera.aufnahme()
+    ecken = alle_ecken(a)
     cv2.namedWindow(FENSTER)
     cv2.setMouseCallback(FENSTER, maus)
-    zeilen = ["Klick = Base-Koordinaten des Punkts, Leertaste = neues Bild, q = Ende"]
+    zeilen = ["t = Spitze steht auf Markerecke -> Abweichung    Klick = Base-Koordinaten",
+              "Leertaste = neues Foto (nur in der Fotopose)    q = Ende"]
+    zustand = bild_zustand(a, kal, roboter)
     while True:
         if klick["neu"]:
             klick["neu"] = False
@@ -341,24 +503,43 @@ def pruefen(kamera, kal):
                 b = kal.punkt(p)
                 zeilen = [f"Base: x {b[0]:.1f}  y {b[1]:.1f}  z {b[2]:.1f} mm"]
                 print(f"  Pixel ({klick['px'][0]:.0f}, {klick['px'][1]:.0f}) -> Base {np.round(b, 1)} mm")
-        bild = zeichnen(a.farbe, {}, {}, zeilen=zeilen)
+        bild = zeichnen(a.farbe, {}, {}, zeilen=zeilen + [zustand])
+        for _, i, _, (u, v) in ecken:   # grün = Pfeil-Ecke, magenta = unabhängige Ecken
+            cv2.circle(bild, (int(round(u)), int(round(v))), 5, OFFEN if i else GRUEN, 2)
         if klick["px"] is not None:
             cv2.drawMarker(bild, tuple(int(c) for c in klick["px"]), GELB, cv2.MARKER_CROSS, 24, 2)
         klick["f"] = anzeigen(FENSTER, bild)
         k = taste()
         if k in (ord("q"), 27):
             return
+        if k == ord("t"):
+            zeilen = ecken_test(kal, ecken, roboter) if roboter is not None else ["t braucht den Roboter"]
         if k == 32:
             a = kamera.aufnahme()
+            ecken = alle_ecken(a)
+            zustand = bild_zustand(a, kal, roboter)
             klick["neu"] = klick["px"] is not None
 
 
+def neu_rechnen():
+    """Gespeicherte Punktpaare mit der aktuellen Auswertung neu rechnen (ohne neu anzutippen)."""
+    d = json.loads(config.KALIBRIERUNG.read_text())
+    paare = {int(m): (np.array(v["kamera_mm"]), np.array(v["base_mm"]),
+                      None if v.get("tcp_rotvec") is None else np.array(v["tcp_rotvec"]))
+             for m, v in d["punkte"].items()}
+    T, rms, fehler = auswerten(paare)
+    speichern(T, rms, paare, fehler, d.get("fotopose_gelenke_grad"), None)
+
+
 def main():
+    if "--neu-rechnen" in sys.argv:
+        neu_rechnen()
+        return
     manuell = "--manuell" in sys.argv
     nur_pruefen = "--pruefen" in sys.argv
     with Kamera() as kamera:
         if nur_pruefen:
-            pruefen(kamera, Kalibrierung.laden())
+            pruefen(kamera, Kalibrierung.laden(), RoboterLesen(manuell))
             return
         roboter = RoboterLesen(manuell)
         print("Wichtig: TCP am Pendant auf die Antipp-Spitze eingestellt?")
@@ -378,7 +559,8 @@ def main():
                 pass
             if k == 13:
                 speichern(T, rms, paare, fehler, gelenke, a)
-                pruefen(kamera, Kalibrierung(T, gelenke, rms))
+                print("Roboter zurück in die Fotopose fahren, dann im Bild Leertaste für ein neues Foto.")
+                pruefen(kamera, Kalibrierung(T, gelenke, rms), roboter)
                 return
             if k != ord("r"):
                 return
