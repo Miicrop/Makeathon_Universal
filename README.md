@@ -2,7 +2,7 @@
 
 ```
 robotik/     Robotersteuerung (Python, ur_rtde) – Anleitung: robotik/ANLEITUNG.md
-vision/      Bildverarbeitung: Lage von Teilen in festen Slots (KI + klassisch) – Anleitung: vision/ANLEITUNG.md
+vision/      Bildverarbeitung: Gummiteile in der Kiste finden (RealSense + YOLO-pose) – Anleitung: vision/README.md
 URSim_.../   VirtualBox-VM der UR-Simulation (nicht verschieben, VirtualBox kennt den Pfad)
 ```
 

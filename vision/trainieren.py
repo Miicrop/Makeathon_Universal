@@ -1,66 +1,67 @@
-"""KI trainieren: Terminal-Ausschnitte (daten/klassen/{plus,minus,leer}) -> modelle/terminal.pt
+"""YOLO-pose auf den gelabelten Aufnahmen trainieren -> modelle/teile_pose.pt (▶ starten).
 
-Mit ▶ starten. Läuft auf CPU (Laptop) in wenigen Minuten, mit NVIDIA-GPU deutlich schneller.
-Mehr Durchläufe/größere Bilder: EPOCHEN / BILDGROESSE unten ändern.
+Auf der CPU sehr langsam. Besser auf einem PC mit NVIDIA-GPU: Ordner vision/ (mit daten/aufnahmen und
+daten/labels) dorthin kopieren, `pip install ultralytics`, `python trainieren.py`, danach
+modelle/teile_pose.pt zurückkopieren.
+
+    python trainieren.py 3      # andere Epochenzahl (z. B. kurzer Testlauf)
 """
 import random
 import shutil
+import sys
 
+import kamera as km
 import vision_config as config
 
-EPOCHEN = 30
-BILDGROESSE = 128     # Ausschnitte werden auf diese Größe skaliert (Pixel)
-VAL_ANTEIL = 0.2      # Anteil der Bilder, der nur zum Prüfen genutzt wird
-BASIS = config.ORDNER / "modelle" / "yolo11n-cls.pt"   # vortrainiertes Startmodell
 
-SPLIT = config.DATEN / "split"
-
-
-def aufteilen():
-    """daten/klassen -> daten/split/{train,val}/<klasse> (zufällig, reproduzierbar)."""
-    shutil.rmtree(SPLIT, ignore_errors=True)
-    rnd = random.Random(42)
-    for k in config.KLASSEN:
-        bilder = sorted((config.KLASSEN_ORDNER / k).glob("*.png"))
-        if not bilder:
-            print(f"  Klasse '{k}': keine Bilder – wird ausgelassen")
-            continue
-        rnd.shuffle(bilder)
-        n_val = max(1, int(len(bilder) * VAL_ANTEIL))
-        for teil, liste in (("val", bilder[:n_val]), ("train", bilder[n_val:] or bilder[:1])):
-            ziel = SPLIT / teil / k
-            ziel.mkdir(parents=True, exist_ok=True)
-            for b in liste:
-                shutil.copy(b, ziel / b.name)
-        print(f"  Klasse '{k}': {len(bilder) - n_val} Training, {n_val} Prüfung")
+def datensatz_bauen():
+    """Gelabelte Aufnahmen -> daten/datensatz/{images,labels}/{train,val} (zufällig, reproduzierbar)."""
+    paare = [(b, config.LABELS / f"{km.name_von(b)}.txt") for b in km.aufnahmen_im_ordner(config.AUFNAHMEN)]
+    paare = [(b, l) for b, l in paare if l.exists() and l.read_text().strip()]   # leere = übersprungen
+    if len(paare) < 5:
+        raise SystemExit(f"Nur {len(paare)} gelabelte Bilder – erst mit labeln.py mehr labeln.")
+    shutil.rmtree(config.DATENSATZ, ignore_errors=True)
+    random.Random(42).shuffle(paare)
+    n_val = max(2, int(len(paare) * config.VAL_ANTEIL))
+    for teil, liste in (("val", paare[:n_val]), ("train", paare[n_val:])):
+        (config.DATENSATZ / "images" / teil).mkdir(parents=True)
+        (config.DATENSATZ / "labels" / teil).mkdir(parents=True)
+        for bild, label in liste:
+            name = km.name_von(bild)
+            shutil.copy(bild, config.DATENSATZ / "images" / teil / f"{name}{bild.suffix}")
+            shutil.copy(label, config.DATENSATZ / "labels" / teil / f"{name}.txt")
+    teile = sum(len(l.read_text().splitlines()) for _, l in paare)
+    print(f"{len(paare) - n_val} Training, {n_val} Prüfung, {teile} gelabelte Teile")
+    yaml = config.DATENSATZ / "data.yaml"
+    yaml.write_text(f"path: {config.DATENSATZ.as_posix()}\ntrain: images/train\nval: images/val\n"
+                    f"kpt_shape: [3, 3]\nflip_idx: [0, 1, 2]\n"
+                    # Toleranz der Punkte (wie COCO-Gelenke). Ohne Angabe nimmt YOLO 1/3 -> so großzügig,
+                    # dass ein Punkt in der Boxmitte kaum bestraft wird und das Modell alle Punkte dorthin legt.
+                    f"kpt_oks_sigmas: [0.05, 0.05, 0.05]\n"
+                    f"names:\n  0: teil\n")
+    return yaml
 
 
 def main():
     from ultralytics import YOLO
     import torch
 
-    print("Daten aufteilen ...")
-    aufteilen()
+    epochen = int(sys.argv[1]) if len(sys.argv) > 1 else config.EPOCHEN
+    yaml = datensatz_bauen()
     geraet = 0 if torch.cuda.is_available() else "cpu"
-    print(f"Training auf {'GPU' if geraet == 0 else 'CPU'} ...")
-
-    BASIS.parent.mkdir(parents=True, exist_ok=True)
-    if not BASIS.exists():  # einmalig aus dem Internet laden (vor dem Makeathon erledigen!)
-        YOLO("yolo11n-cls.pt")
-        shutil.move("yolo11n-cls.pt", BASIS)
-    modell = YOLO(str(BASIS))
-    modell.train(
-        data=str(SPLIT), epochs=EPOCHEN, imgsz=BILDGROESSE, device=geraet,
-        fliplr=0.0,        # NICHT spiegeln: Ausschnitte sind schon einheitlich ausgerichtet
-        erasing=0.0,       # keine Bereiche ausradieren (könnte genau das Terminal treffen)
-        project=str(config.ORDNER / "modelle" / "laeufe"), name="terminal", exist_ok=True,
-        workers=0, verbose=False, plots=False,
+    print(f"Training auf {'GPU ' + torch.cuda.get_device_name(0) if geraet == 0 else 'CPU (langsam)'} ...")
+    laeufe = config.ORDNER / "modelle" / "laeufe"
+    YOLO(config.BASIS).train(       # Basismodell wird beim ersten Mal aus dem Internet geladen
+        data=str(yaml), epochs=epochen, imgsz=config.BILDGROESSE, batch=config.BATCH, device=geraet,
+        fliplr=0.5, flipud=0.5,     # Draufsicht + spiegelsymmetrisches Teil -> Spiegeln erlaubt
+        degrees=180,                # Teile liegen in jeder Richtung
+        scale=0.2, mosaic=0.5,
+        project=str(laeufe), name="teile", exist_ok=True,
+        patience=100, workers=0 if geraet == "cpu" else 4, plots=True,
     )
-    bestes = config.ORDNER / "modelle" / "laeufe" / "terminal" / "weights" / "best.pt"
-    shutil.copy(bestes, config.MODELL)
-    genauigkeit = YOLO(str(config.MODELL)).val(data=str(SPLIT), imgsz=BILDGROESSE, device=geraet,
-                                              workers=0, verbose=False, plots=False).top1
-    print(f"\nFertig: {config.MODELL}\nGenauigkeit auf den Prüfbildern: {genauigkeit:.1%}")
+    config.MODELL.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(laeufe / "teile" / "weights" / "best.pt", config.MODELL)
+    print(f"\nFertig: {config.MODELL}\nKurven und Beispielbilder: {laeufe / 'teile'}")
 
 
 if __name__ == "__main__":

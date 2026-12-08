@@ -1,2 +1,4 @@
 ultralytics
 opencv-python
+pyrealsense2
+numpy

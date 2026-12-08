@@ -6,8 +6,8 @@ URSim_VIRTUAL-*/
 *.rar.sha256
 .remember/
 
-# Vision: Daten, Modelle, Referenzen (groß bzw. aufbauspezifisch)
-vision/daten/
+# Vision: Aufnahmen + Labels werden versioniert (zum Trainieren auf einem anderen PC).
+# Nicht: der daraus erzeugte Datensatz, Modelle und Trainingsläufe, aussortierte Bilder.
+vision/daten/datensatz/
+vision/daten/aussortiert/
 vision/modelle/
-vision/referenz/
-vision/slots.json

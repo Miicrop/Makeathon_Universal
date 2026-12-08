@@ -4,14 +4,12 @@ Benötigte Posen in poses.json (mit teach.py einlernen):
   home, above_battery (über Slot 1), above_charger (über dem ersten Schacht)
 Weitere Slots/Schächte werden per Versatz im Code berechnet – kein Einlernen nötig.
 
-Mit USE_VISION = True schaut vorher die Kamera auf alle Slots (vision/erkennen.py):
-leere Slots werden übersprungen, bei "unsicher" bricht das Programm ab.
+Ohne Kamera: alle Slots gelten als belegt und richtig herum (read_slots unten).
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # robotik/ finden
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # Projektordner (für vision/)
 from ur import Robot  # noqa: E402
 
 COUNT = 4
@@ -19,22 +17,12 @@ BATTERY_PITCH_MM = 25   # Abstand der Slots in y-Richtung
 CHARGER_PITCH_MM = 22   # Abstand der Ladeschächte in y-Richtung
 DIP_MM = 60             # wie weit von der "above"-Pose nach unten gefahren wird
 
-USE_VISION = False
-FLIP_IF = "minus"  # bei welchem Kamera-Ergebnis die Zelle gedreht werden muss (je nach Aufbau,
-                   # z. B. "minus" = Minuspol zeigt zur Kamera, oder "plus_rechts" bei Queransicht)
+FLIP_IF = "minus"  # bei welchem Ergebnis die Zelle gedreht werden muss
 
 
 def read_slots():
-    """-> {slot_nummer: ergebnis}, z. B. {1: "plus_links", 2: "leer", ...}"""
-    if not USE_VISION:
-        return {i + 1: "plus" for i in range(COUNT)}  # ohne Kamera: alle richtig herum
-    from vision.erkennen import Vision
-    with Vision() as v:
-        result = {nr: e for nr, (e, _) in v.lese().items()}
-    print("Kamera:", result)
-    if "unsicher" in result.values():
-        raise SystemExit("Kamera ist sich bei mindestens einem Slot unsicher – Abbruch.")
-    return result
+    """-> {slot_nummer: ergebnis}, z. B. {1: "plus", 2: "leer", ...} (feste Testwerte)"""
+    return {i + 1: "plus" for i in range(COUNT)}
 
 
 slots = read_slots()
