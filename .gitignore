@@ -11,3 +11,7 @@ URSim_VIRTUAL-*/
 vision/daten/datensatz/
 vision/daten/aussortiert/
 vision/modelle/
+
+# Arbeitskopien (git worktree) und Plan-Arbeitsordner
+.claude/worktrees/
+.superpowers/
