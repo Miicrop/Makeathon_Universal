@@ -1,0 +1,65 @@
+import numpy as np
+import pytest
+
+import szene
+from bin_picking.greifen import griffe_berechnen, teil_pruefen
+
+
+@pytest.fixture
+def k():
+    return szene.kal()
+
+
+def test_griff_variante_0(k):
+    g0, g180 = griffe_berechnen(szene.teil(k), k, szene.aufnahme(k))
+    assert np.allclose(g0.T_base_tcp[:3, 3], [32 - 25, 0, 17], atol=1e-6)
+    assert np.allclose(g0.T_base_tcp[:3, 2], [0, 0, -1])
+    assert np.allclose(g0.T_base_tcp[:3, 0], [1, 0, 0])
+    assert np.allclose(g0.T_tcp_teil[:3, 0], [1, 0, 0])    # Achse entlang Werkzeug-x
+    assert np.allclose(g0.T_tcp_teil[:3, 1], [0, 0, -1])   # Nase oben = Werkzeug -z
+    assert np.allclose(g0.T_tcp_teil[:3, 3], 0)
+    assert np.allclose(g180.T_base_tcp[:3, 0], [-1, 0, 0])
+    assert g0.variante == 0 and g180.variante == 180
+
+
+def test_griff_schraeg_wird_waagerecht(k):     # leicht geneigtes Teil: Werkzeug bleibt senkrecht
+    g0, _ = griffe_berechnen(szene.teil(k, kopf=(-31, 0, 25), fuss=(32, 0, 17)), k, szene.aufnahme(k))
+    assert np.allclose(g0.T_base_tcp[:3, 2], [0, 0, -1])
+    assert np.allclose(g0.T_tcp_teil[:3, 0], [1, 0, 0], atol=1e-9)
+
+
+def test_freiraum_frei(k):
+    assert all(g.ok for g in griffe_berechnen(szene.teil(k), k, szene.aufnahme(k)))
+
+
+def test_freiraum_blockiert(k):                 # Klotz 50 mm hoch neben der Griffstelle (+y)
+    a = szene.aufnahme(k)
+    szene.klotz(k, a, 0, 14, 27, 40, 50)
+    gr = griffe_berechnen(szene.teil(k), k, a)
+    assert len(gr) == 2
+    assert all(any("blockiert" in x for x in g.gruende) for g in gr)
+
+
+def test_freiraum_klotz_weiter_weg_stoert_nicht(k):
+    a = szene.aufnahme(k)
+    szene.klotz(k, a, 0, 14, 80, 100, 50)
+    assert all(g.ok for g in griffe_berechnen(szene.teil(k), k, a))
+
+
+def test_nase_unsichtbar_wird_abgelehnt(k):     # Review Focus 5
+    t = szene.teil(k)
+    t.kp[2, 2] = 0.1
+    assert griffe_berechnen(t, k, szene.aufnahme(k)) == []
+    assert any("Nase" in x for x in teil_pruefen(t))
+
+
+def test_stehend_wird_abgelehnt(k):
+    t = szene.teil(k)
+    t.lage = "stehend"
+    assert griffe_berechnen(t, k, szene.aufnahme(k)) == []
+
+
+def test_zu_steil_wird_abgelehnt(k):
+    t = szene.teil(k)
+    t.neigung = 30.0
+    assert any("Neigung" in x for x in teil_pruefen(t))

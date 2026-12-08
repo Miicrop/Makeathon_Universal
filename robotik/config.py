@@ -50,3 +50,12 @@ STEUERUNG = "interpreter"
 GREIFER_TCP = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 INTERPRETER_TIMEOUT_S = 60    # so lange darf ein Befehl dauern
 QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (nicht gleichzeitig mit PolyScopeBridge)
+
+# Griff (liegende Teile, von oben quer über den Balg) – MORGEN MIT DEN BACKEN ANPASSEN
+GRIFF_ABSTAND_FUSS_MM = 25     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt
+GRIFF_MAX_NEIGUNG = 25         # Grad: steilere Teile nicht greifen
+BACKE_BREITE_MM = 15           # Backe entlang der Teilachse
+BACKE_DICKE_MM = 8             # Backe quer (Materialstärke)
+OEFFNUNG_MM = 50               # lichte Weite zwischen den Backen, geöffnet
+FREIRAUM_TOLERANZ_MM = 10      # so viel darf im Backenbereich über dem Boden liegen
+FREIRAUM_MAX_ANTEIL = 0.03     # Anteil der Pixel, die höher sein dürfen (Rauschen)
