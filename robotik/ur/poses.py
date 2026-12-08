@@ -121,14 +121,14 @@ def get(name):
     return poses[name]
 
 
-def put(name, joints_deg=None, tcp=None):
-    """Pose speichern/überschreiben (Werte werden gerundet)."""
+def put(name, joints_deg=None, tcp=None, decimals=DECIMALS):
+    """Pose speichern/überschreiben (Werte werden auf decimals Nachkommastellen gerundet)."""
     poses = load()
     entry = {}
     if joints_deg is not None:
-        entry["joints"] = rounded(joints_deg)
+        entry["joints"] = rounded(joints_deg, decimals)
     if tcp is not None:
-        entry["tcp"] = rounded(tcp)
+        entry["tcp"] = rounded(tcp, decimals)
     poses[name] = entry
     save_all(poses)
     return entry
