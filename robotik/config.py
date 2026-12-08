@@ -69,3 +69,4 @@ TRAEGER_NASE_IM_WERKZEUG = "+z"  # beim Einlernen von traeger_griff: Nase zeigt 
 TRAEGER_ANFAHRT_SEKTOR = (-180, 180)  # erlaubte Richtung des Werkzeugs am Träger (Grad, Base, gegen Uhrzeiger)
 HANDGELENK_MAX_GRAD = 170      # Handgelenk 3 darf sich so weit gegenüber den Zwischenposen drehen
 MAX_GELENKSPRUNG_LINEAR_GRAD = 30  # mehr Gelenkänderung bei einer kurzen Linearfahrt = Umklappen
+BODEN_SUCHRADIUS_MM = 80        # Kistenboden wird im Quadrat ± so viel um den Griffpunkt gesucht

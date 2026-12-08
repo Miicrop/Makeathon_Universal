@@ -28,6 +28,13 @@ def test_griff_schraeg_wird_waagerecht(k):     # leicht geneigtes Teil: Werkzeug
     assert np.allclose(g0.T_tcp_teil[:3, 0], [1, 0, 0], atol=1e-9)
 
 
+def test_achse_zu_tief_boden_aus_tiefenbild(k):    # Vision schätzt die Achse 10 mm zu tief
+    g0, _ = griffe_berechnen(szene.teil(k, kopf=(-31, 0, 7), fuss=(32, 0, 7)), k, szene.aufnahme(k))
+    assert abs(g0.boden_z - 0.0) < 1.0                       # Boden aus dem Tiefenbild
+    assert np.isclose(g0.T_base_tcp[2, 3], 17.0, atol=1.0)    # mindestens Boden + Balgradius
+    assert g0.ok
+
+
 def test_freiraum_frei(k):
     assert all(g.ok for g in griffe_berechnen(szene.teil(k), k, szene.aufnahme(k)))
 

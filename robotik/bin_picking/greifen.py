@@ -60,21 +60,34 @@ def _projizieren(kal, punkte_base, intr):
     return np.stack([intr["fx"] * p[:, 0] / p[:, 2] + intr["ppx"], intr["fy"] * p[:, 1] / p[:, 2] + intr["ppy"]], 1)
 
 
+def _base_z_im_polygon(kal, aufnahme, polygon_px):
+    """Base-z (mm) aller Tiefenpixel im Bild-Polygon."""
+    maske = np.zeros(aufnahme.tiefe.shape, np.uint8)
+    cv2.fillPoly(maske, [np.round(polygon_px).astype(np.int32)], 1)
+    v, u = np.nonzero((maske > 0) & (aufnahme.tiefe > 0))
+    z = aufnahme.tiefe[v, u].astype(float)
+    intr = aufnahme.intr
+    p_cam = np.stack([(u - intr["ppx"]) / intr["fx"] * z, (v - intr["ppy"]) / intr["fy"] * z, z], 1)
+    return p_cam @ kal.T[2, :3] + kal.T[2, 3]
+
+
+def boden_aus_tiefe(kal, aufnahme, g) -> float | None:
+    """Kistenboden um den Griffpunkt: tiefster Bereich (5-%-Quantil) im Quadrat ± BODEN_SUCHRADIUS_MM."""
+    r = config.BODEN_SUCHRADIUS_MM
+    ecken = [np.asarray(g, float) + (dx, dy, 0) for dx, dy in ((-r, -r), (r, -r), (r, r), (-r, r))]
+    z = _base_z_im_polygon(kal, aufnahme, _projizieren(kal, ecken, aufnahme.intr))
+    return float(np.percentile(z, 5)) if z.size >= 50 else None
+
+
 def _backe_frei(kal, aufnahme, ecken_unten, hoehe, boden_z):
     """Säule über dem Backen-Rechteck (Boden bis Höhe) im Tiefenbild prüfen. (frei?, Polygon in Pixeln)"""
     oben = [e + (0, 0, hoehe) for e in ecken_unten]
     px = _projizieren(kal, list(ecken_unten) + oben, aufnahme.intr)
     huelle = cv2.convexHull(px.astype(np.float32)).reshape(-1, 2)
-    maske = np.zeros(aufnahme.tiefe.shape, np.uint8)
-    cv2.fillPoly(maske, [np.round(huelle).astype(np.int32)], 1)
-    v, u = np.nonzero((maske > 0) & (aufnahme.tiefe > 0))
     polygon = px[:4]
-    if len(u) == 0:
+    z_base = _base_z_im_polygon(kal, aufnahme, huelle)
+    if z_base.size == 0:
         return True, polygon
-    z = aufnahme.tiefe[v, u].astype(float)
-    intr = aufnahme.intr
-    p_cam = np.stack([(u - intr["ppx"]) / intr["fx"] * z, (v - intr["ppy"]) / intr["fy"] * z, z], 1)
-    z_base = p_cam @ kal.T[2, :3] + kal.T[2, 3]
     anteil = float(np.mean(z_base > boden_z + config.FREIRAUM_TOLERANZ_MM))
     return anteil <= config.FREIRAUM_MAX_ANTEIL, polygon
 
@@ -89,8 +102,14 @@ def griffe_berechnen(teil, kal, aufnahme) -> list[Griff]:
     g = fuss - config.GRIFF_ABSTAND_FUSS_MM * achse
     nase = kal.rotation(teil.R)[:, 1]
     y_p = einheit(nase - (nase @ a_h) * a_h)
+    # Boden aus dem Tiefenbild (die Achshöhe der Vision kann daneben liegen); Griff mindestens Boden + Radius,
+    # sonst fahren die Backen in den Boden
+    boden_z = boden_aus_tiefe(kal, aufnahme, g)
+    if boden_z is None:
+        boden_z = float(min(kopf[2], fuss[2]) - vision_config.BALG_RADIUS_MM)
+    g = g.copy()
+    g[2] = max(g[2], boden_z + vision_config.BALG_RADIUS_MM)
     T_base_teil = rahmen(a_h, y_p, np.cross(a_h, y_p), g)
-    boden_z = float(min(kopf[2], fuss[2]) - vision_config.BALG_RADIUS_MM)
 
     # Freiraum: für beide Varianten gleich (symmetrische Backen)
     z_t = np.array([0.0, 0.0, -1.0])
