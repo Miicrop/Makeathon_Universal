@@ -335,6 +335,16 @@ class InterpreterRobot:
             raise InterpreterFehler("Pose nicht erreichbar (keine inverse Kinematik)")
         return q
 
+    # --- Freedrive ------------------------------------------------------------
+    def freedrive_an(self):
+        """Arm von Hand führen. Solange aktiv, keine Fahrbefehle senden."""
+        self._senden("freedrive_mode()")
+        self._quittung_abwarten("Freedrive an")
+
+    def freedrive_aus(self):
+        self._senden("end_freedrive_mode()")
+        self._quittung_abwarten("Freedrive aus")
+
     # --- Greifer ------------------------------------------------------------
     def greifer_zu(self):
         self.gripper.close()
@@ -343,6 +353,11 @@ class InterpreterRobot:
     def greifer_auf(self):
         self.gripper.open()
         self._quittung_abwarten("Greifer auf")
+
+    def greifer_prozent(self, prozent):
+        """Greifer nur 'prozent' schließen (Befehl aus config.GREIFER_POSITION_BEFEHL)."""
+        self.gripper.move_prozent(prozent)
+        self._quittung_abwarten(f"Greifer {prozent:.0f} %")
 
 
 def verbinden(target=None):

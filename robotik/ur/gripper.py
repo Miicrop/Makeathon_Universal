@@ -140,6 +140,21 @@ class InterpreterGripper(Gripper):
         print("  [Greifer] zu" + (" (Sim)" if self.sim else ""))
         self.senden("rq_close_and_wait()")
 
+    @staticmethod
+    def positions_befehl(prozent, vorlage=None):
+        """URScript-Zeile für 'prozent' geschlossen nach config.GREIFER_POSITION_BEFEHL (oder vorlage)."""
+        import config
+        vorlage = vorlage or config.GREIFER_POSITION_BEFEHL
+        if not vorlage:
+            raise RuntimeError("config.GREIFER_POSITION_BEFEHL ist nicht gesetzt – erst "
+                               "robotik/tests/greifer_position_test.py ausführen.")
+        p = max(0.0, min(100.0, float(prozent)))
+        return vorlage.format(p=round(p), pos=round(p * 2.55), mm=round(config.GREIFER_HUB_MM * (1 - p / 100), 1))
+
+    def move_prozent(self, prozent):
+        print(f"  [Greifer] {prozent:.0f} % zu" + (" (Sim)" if self.sim else ""))
+        self.senden("textmsg(\"Greifer Teilweg (Sim)\")" if self.sim else self.positions_befehl(prozent))
+
 
 # Zimmer-Greifer mit eigenem URCap: dort meist über URScript-Funktionen oder Modbus.
 # Vor Ort Doku des URCaps prüfen und hier als eigene Klasse ergänzen.

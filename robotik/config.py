@@ -26,6 +26,12 @@ TOLERANCE_DEG = 0.2
 # "io"      -> digitaler Ausgang: Magnet, Pneumatik, Zimmer mit IO-Ansteuerung
 GRIPPER = "dummy"
 
+# Robotiq über den Interpreter: Befehl für eine Zwischenstellung (p = Prozent geschlossen, pos = 0..255,
+# mm = Öffnung in mm). None = unbekannt -> mit robotik/tests/greifer_position_test.py herausfinden.
+GREIFER_POSITION_BEFEHL = 'rq_move_and_wait_mm({mm})'   # getestet 9.12. (greifer_position_test.py)
+GREIFER_HUB_MM = 50            # Hand-E: Öffnung ganz offen
+NACHGRIFF_OEFFNUNG_MM = 25     # beim Nachgriff am Kopf nur bis auf diese Öffnung zufahren
+
 ROBOTIQ = {
     "speed": 150,   # 0..255
     "force": 100,   # 0..255
@@ -49,12 +55,15 @@ STEUERUNG = "interpreter"
 # TCP des Greifers (Backenmitte) relativ zum Flansch: x,y,z mm + Rotationsvektor rad – MORGEN MESSEN
 # z: Flansch -> Backenunterseite 278,8 mm (auf dem Kistenboden gemessen) - 14,5 mm bis Backenmitte
 # rz = 90°: Schließrichtung entlang Werkzeug-Y (gemessen mit tests/schliessrichtung.py)
-GREIFER_TCP = [0, 0, 264.3, 0, 0, 1.570796]   # None = Sim rechnet mit Flansch, echter Roboter verweigert
+GREIFER_TCP = [1.2, -0.7, 264.3, 0, 0, 1.570796]  # x, y: tests/tcp_mitte.py am Träger (2 Griffe, 177°)   # None = Sim rechnet mit Flansch, echter Roboter verweigert
 INTERPRETER_TIMEOUT_S = 60    # so lange darf ein Befehl dauern
 QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (nicht gleichzeitig mit PolyScopeBridge)
 
 # Griff (liegende Teile, von oben quer über den Balg) – MORGEN MIT DEN BACKEN ANPASSEN
-GRIFF_ABSTAND_FUSS_MM = 30     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt (Backenmitte; 25 war zu nah am Fuß)
+GRIFF_ABSTAND_FUSS_MM = 35     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt (Backenmitte; Zeigetest 9.12.: im Mittel 5 mm Richtung Kopf nachgeschoben)
+GRIFF_BODENABSTAND_MM = 3.0    # Griffhöhe: Backenunterseite so weit über dem Kistenboden (Boden aus dem Tiefenbild)
+BACKE_UNTERSEITE_UNTER_TCP_MM = 14.5   # TCP (Backenmitte) liegt so weit über der Backenunterseite (CAD)
+GRIFF_KORREKTUR_MM = (0.0, 0.0)  # x, y (Base): Teile liegen so weit neben der Erkennung (aus Zeigetests bestimmen)
 GRIFF_MAX_NEIGUNG = 25         # Grad: steilere Teile nicht greifen
 BACKE_BREITE_MM = 18           # Backe entlang der Teilachse (gemessen an den grünen Backen)
 BACKE_DICKE_MM = 60            # Backe quer, in Schließrichtung: Backen 60 und 52 mm, die dickere gilt für beide Seiten

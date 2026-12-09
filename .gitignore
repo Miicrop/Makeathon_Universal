@@ -16,3 +16,7 @@ vision/yolo11*.pt
 # Arbeitskopien (git worktree) und Plan-Arbeitsordner
 .claude/worktrees/
 .superpowers/
+
+# Diagnosebilder aus Zeige-/Greiftest (groß, nur lokal)
+vision/daten/zeigetest/
+vision/daten/nachgriff/

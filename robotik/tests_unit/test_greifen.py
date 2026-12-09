@@ -6,14 +6,27 @@ import szene
 from bin_picking.greifen import griffe_berechnen, teil_pruefen
 
 
+@pytest.fixture(autouse=True)
+def ohne_korrektur(monkeypatch):
+    monkeypatch.setattr(config, "GRIFF_KORREKTUR_MM", (0.0, 0.0))
+
+
 @pytest.fixture
 def k():
     return szene.kal()
 
 
+def test_korrektur_verschiebt_griff(k, monkeypatch):
+    g0 = griffe_berechnen(szene.teil(k), k, szene.aufnahme(k))[0].T_base_tcp[:3, 3]
+    monkeypatch.setattr(config, "GRIFF_KORREKTUR_MM", (-4.0, 2.0))
+    g1 = griffe_berechnen(szene.teil(k), k, szene.aufnahme(k))[0].T_base_tcp[:3, 3]
+    assert np.allclose(g1 - g0, [-4, 2, 0], atol=1e-6)
+
+
 def test_griff_variante_0(k):
     g0, g180 = griffe_berechnen(szene.teil(k), k, szene.aufnahme(k))
-    assert np.allclose(g0.T_base_tcp[:3, 3], [32 - config.GRIFF_ABSTAND_FUSS_MM, 0, 17], atol=1e-6)
+    z = config.BACKE_UNTERSEITE_UNTER_TCP_MM + config.GRIFF_BODENABSTAND_MM     # Boden der Szene bei z = 0
+    assert np.allclose(g0.T_base_tcp[:3, 3], [32 - config.GRIFF_ABSTAND_FUSS_MM, 0, z], atol=1e-6)
     assert np.allclose(g0.T_base_tcp[:3, 2], [0, 0, -1])
     assert np.allclose(g0.T_base_tcp[:3, 0], [1, 0, 0])
     assert np.allclose(g0.T_tcp_teil[:3, 0], [1, 0, 0])    # Achse entlang Werkzeug-x

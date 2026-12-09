@@ -96,7 +96,8 @@ def griffe_berechnen(teil, kal, aufnahme) -> list[Griff]:
     """Beide Griffvarianten in Base; [] wenn das Teil nicht passt (Gründe: teil_pruefen)."""
     if teil_pruefen(teil):
         return []
-    kopf, fuss = kal.punkt(teil.kopf_mm), kal.punkt(teil.fuss_mm)
+    korrektur = np.array([*config.GRIFF_KORREKTUR_MM, 0.0])     # gemessener Versatz der Erkennung (Base)
+    kopf, fuss = kal.punkt(teil.kopf_mm) + korrektur, kal.punkt(teil.fuss_mm) + korrektur
     achse = einheit(fuss - kopf)
     a_h = einheit([achse[0], achse[1], 0.0])
     g = fuss - config.GRIFF_ABSTAND_FUSS_MM * achse
@@ -108,7 +109,7 @@ def griffe_berechnen(teil, kal, aufnahme) -> list[Griff]:
     if boden_z is None:
         boden_z = float(min(kopf[2], fuss[2]) - vision_config.BALG_RADIUS_MM)
     g = g.copy()
-    g[2] = max(g[2], boden_z + vision_config.BALG_RADIUS_MM)
+    g[2] = boden_z + config.BACKE_UNTERSEITE_UNTER_TCP_MM + config.GRIFF_BODENABSTAND_MM   # Höhe vom Boden aus
     T_base_teil = rahmen(a_h, y_p, np.cross(a_h, y_p), g)
 
     # Freiraum: für beide Varianten gleich (symmetrische Backen)
