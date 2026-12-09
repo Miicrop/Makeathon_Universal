@@ -42,8 +42,11 @@ def posen_laden(kal, tcp, is_sim=True) -> dict:
     if aus_sim and not is_sim:
         raise RuntimeError(f"Posen {', '.join(aus_sim)} stammen aus der Simulation – am echten Roboter mit "
                            "einlernen.py neu einlernen.")
-    return {"q_foto": np.radians(kal.fotopose_grad),
-            "q_ueber_kiste": np.array(poses.joints_to_rad(poses.get("ueber_kiste")["joints"])),
+    q_ueber_kiste = np.array(poses.joints_to_rad(poses.get("ueber_kiste")["joints"]))
+    q_foto = np.radians(kal.fotopose_grad)
+    q_foto = q_foto + np.round((q_ueber_kiste - q_foto) / (2 * np.pi)) * 2 * np.pi   # gleiche Umdrehung wie
+    return {"q_foto": q_foto,                                                     # ueber_kiste, kein Rundum
+            "q_ueber_kiste": q_ueber_kiste,
             "q_ueber_traeger": np.array(poses.joints_to_rad(poses.get("ueber_traeger")["joints"])),
             "T_traeger_teil": traeger_teil(pose_matrix("traeger_griff", tcp))}
 

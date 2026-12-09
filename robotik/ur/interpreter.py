@@ -136,8 +136,25 @@ class InterpreterRobot:
             rr = RTDEReceiveInterface(self.ip)
         self.it, self.rr = interpreter, rr
         self.gripper = InterpreterGripper(self._senden, sim=self.is_sim)
-        self._senden(f"set_tcp({urscript_pose(self.tcp)})")
+        self._tcp_setzen()
         print(f"Verbunden. Geschwindigkeit {self.speed_factor:.0%}, TCP {np.round(self.tcp[:3, 3], 1)} mm")
+
+    def _tcp_setzen(self):
+        """set_tcp senden und warten, bis es ausgeführt ist ('ack' heißt nur: in der Warteschlange).
+        Danach prüfen, ob der Controller den TCP wirklich verwendet und nicht weiter den Flansch meldet."""
+        self._senden(f"set_tcp({urscript_pose(self.tcp)})")
+        self._quittung_abwarten("TCP setzen")
+        laenge = np.linalg.norm(self.tcp[:3, 3])
+        if laenge < 20:                 # Flansch-naher TCP: nicht unterscheidbar
+            return
+        q, ist = self.rr.getActualQ(), self.T_tcp()[:3, 3]
+        abw_tcp = np.abs(fk(q, self.tcp)[:3, 3] - ist).max()
+        abw_flansch = np.abs(fk(q)[:3, 3] - ist).max()
+        if abw_flansch < 10 and abw_tcp > abw_flansch:
+            raise InterpreterFehler(
+                f"Controller meldet nach set_tcp weiter den Flansch (Abweichung zum TCP {abw_tcp:.0f} mm). "
+                "Am Pendant den TCP aus config.GREIFER_TCP anlegen, aktiv schalten und als Standard setzen, "
+                "dann das Interpreter-Programm neu starten.")
 
     # --- Verbindung ---------------------------------------------------------
     def _senden(self, zeile):

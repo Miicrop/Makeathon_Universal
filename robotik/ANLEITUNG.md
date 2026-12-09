@@ -181,32 +181,37 @@ oder im Terminal aus dem Projektordner, z. B. `.\.venv\Scripts\python robotik\ei
 > es. Posen nur mit `einlernen.py` speichern (liest nur). Not-Aus in Reichweite.
 
 ### Schritt 1 – Pendant-Programm anlegen (einmal)
-- [ ] Neues Programm am Pendant
-- [ ] Knoten **„Gripper Activate“** (Robotiq-URCap) einfügen, damit sind die Greiferbefehle bekannt
-- [ ] Darunter ein **Script-Knoten** (Zeile) mit `interpreter_mode()`
-- [ ] Programm speichern und **starten**. Es bleibt stehen und wartet auf Befehle.
+- [x] Neues Programm am Pendant
+- [x] Knoten **„Gripper Activate“** (Robotiq-URCap) einfügen, damit sind die Greiferbefehle bekannt
+- [x] Darunter ein **Script-Knoten** (Zeile) mit `interpreter_mode()`
+- [x] Programm speichern und **starten**. Es bleibt stehen und wartet auf Befehle.
 
 ### Schritt 2 – Verbindung testen
-- [ ] `robotik/tests/interpretertest.py real` starten
-- [ ] Erwartet: Position wird angezeigt, 20 mm hoch und zurück, Greifer auf/zu, „TEST ERFOLGREICH“
-- [ ] Die Zeile **„Nenn-Kinematik vs. Controller: … mm“** notieren. Über ~2 mm weicht die
+- [x] `robotik/tests/interpretertest.py real` starten
+- [x] Erwartet: Position wird angezeigt, 20 mm hoch und zurück, Greifer auf/zu, „TEST ERFOLGREICH“
+- [x] Die Zeile **„Nenn-Kinematik vs. Controller: … mm“** notieren. Über ~2 mm weicht die
       Roboter-Kalibrierung von den Nennmaßen ab, dann den Träger unbedingt wie in Schritt 4 einlernen
       (mit gleichem TCP am Pendant).
+      Nenn-Kinematik vs. Controller: 0.95 mm
 - Wenn es hakt: läuft das Pendant-Programm? Dienst „Interpreter“ am Pendant freigegeben?
 
 ### Schritt 3 – TCP festlegen (Backenmitte)
 Der TCP muss **mittig zwischen den Backen** liegen, also dort, wo die Balgachse nach dem Schließen sitzt.
 Dort ist nichts zum Antippen, deshalb **messen statt 4-Punkt-Methode**.
-- [ ] **x = 0, y = 0** (symmetrische Backen)
+- [x] **x = 0, y = 0** (symmetrische Backen)
 - [ ] **z** = Hand-E vom Flansch bis zur Fingerauflage (Datenblatt) + Backen bis zur Mitte des Bogens (CAD).
       2–3 mm Fehler sind unkritisch, die Backen zentrieren den Balg selbst.
-- [ ] **Schließrichtung prüfen:** Am Pendant im **Werkzeug**-Koordinatensystem joggen (TCP mit
+      Vorläufig 301 mm eingetragen – prüfen, sobald die Backen fertig sind.
+- [x] **Schließrichtung prüfen:** Am Pendant im **Werkzeug**-Koordinatensystem joggen (TCP mit
       Drehung 0 aktiv). Bewegt sich der Greifer bei **+Y/−Y** in die Richtung, in der die Backen zufahren?
   - ja → Drehung `0, 0, 0`
   - nein, die Backen fahren entlang **X** zu → Drehung `rz = 90°`, also Rotationsvektor `0, 0, 1.5708`
-- [ ] In `robotik/config.py` eintragen, z. B. `GREIFER_TCP = [0, 0, 160, 0, 0, 0]`
+  - Schwer zu sehen (z. B. Roboter schräg montiert)? `robotik/tests/schliessrichtung.py real` misst es
+    über zwei Punkte entlang der Schließrichtung. Die Schräglage ist egal, gerechnet wird zum Flansch.
+  - **Ergebnis: rz = 90°** (gemessen −0,9° zur Flansch-X-Achse), am Pendant mit Werkzeug-Y bestätigt
+- [x] In `robotik/config.py` eintragen: `GREIFER_TCP = [0, 0, 301, 0, 0, 1.570796]`
       (mm + Rotationsvektor in **rad**). Ohne Eintrag startet das Programm am echten Roboter nicht.
-- [ ] **Denselben TCP am Pendant** anlegen und aktiv schalten (wichtig für Schritt 4)
+- [x] **Denselben TCP am Pendant** anlegen und aktiv schalten (wichtig für Schritt 4)
 - [ ] Kurztest am Pendant: um den TCP drehen (Werkzeug-RX/RY/RZ joggen). Die Backenmitte muss auf der
       Stelle bleiben.
 

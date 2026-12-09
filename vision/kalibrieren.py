@@ -70,7 +70,8 @@ class Kalibrierung:
         """Die Kalibrierung gilt nur in der Fotopose: Abweichung prüfen, sonst Fehler."""
         if self.fotopose_grad is None:
             return
-        abw = float(np.max(np.abs(np.subtract(gelenke_grad, self.fotopose_grad))))
+        d = (np.subtract(gelenke_grad, self.fotopose_grad) + 180) % 360 - 180   # volle Umdrehungen egal
+        abw = float(np.max(np.abs(d)))
         if abw > config.MAX_GELENK_ABWEICHUNG:
             raise RuntimeError(f"Roboter steht nicht in der Fotopose der Kalibrierung (Abweichung {abw:.2f}°). "
                                "Erst in die Fotopose fahren.")
