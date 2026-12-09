@@ -47,7 +47,9 @@ ROBOTER_DH = {"d1": 162.5, "a2": -425.0, "a3": -392.2, "d4": 133.3, "d5": 99.7, 
 #            "rtde"        = ur_rtde-Steuerung (Roboter muss im Remote-Modus sein)
 STEUERUNG = "interpreter"
 # TCP des Greifers (Backenmitte) relativ zum Flansch: x,y,z mm + Rotationsvektor rad – MORGEN MESSEN
-GREIFER_TCP = [0, 0, 301, 0, 0, 1.570796]    # rz = 90°: Schließrichtung entlang Werkzeug-Y (gemessen mit tests/schliessrichtung.py); None = Sim rechnet mit Flansch, echter Roboter verweigert
+# z: Flansch -> Backenunterseite 278,8 mm (auf dem Kistenboden gemessen) - 14,5 mm bis Backenmitte
+# rz = 90°: Schließrichtung entlang Werkzeug-Y (gemessen mit tests/schliessrichtung.py)
+GREIFER_TCP = [0, 0, 264.3, 0, 0, 1.570796]   # None = Sim rechnet mit Flansch, echter Roboter verweigert
 INTERPRETER_TIMEOUT_S = 60    # so lange darf ein Befehl dauern
 QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (nicht gleichzeitig mit PolyScopeBridge)
 
@@ -62,7 +64,7 @@ FREIRAUM_MAX_ANTEIL = 0.03     # Anteil der Pixel, die höher sein dürfen (Raus
 
 # Bewegung / Ablage – MORGEN AM TRÄGER ANPASSEN
 ANFAHRT_MM = 80                # so weit über dem Griffpunkt wird angefahren
-DORN_HUB_MM = 70               # Weg beim Aufstecken (Fuß beginnt so weit über der Endlage)
+DORN_HUB_MM = 70               # Weg beim Aufstecken (Fuß beginnt so weit über der Endlage) = Dornhöhe ~60 mm + 10
 AUFSTECK_SPEED = 0.1           # Geschwindigkeitsfaktor beim Aufstecken
 RUECKZUG_MM = 60               # nach dem Loslassen so weit senkrecht hoch
 TRAEGER_NASE_IM_WERKZEUG = "+z"  # beim Einlernen von traeger_griff: Nase zeigt in diese Werkzeugrichtung

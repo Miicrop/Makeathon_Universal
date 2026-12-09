@@ -199,9 +199,10 @@ oder im Terminal aus dem Projektordner, z. B. `.\.venv\Scripts\python robotik\ei
 Der TCP muss **mittig zwischen den Backen** liegen, also dort, wo die Balgachse nach dem Schließen sitzt.
 Dort ist nichts zum Antippen, deshalb **messen statt 4-Punkt-Methode**.
 - [x] **x = 0, y = 0** (symmetrische Backen)
-- [ ] **z** = Hand-E vom Flansch bis zur Fingerauflage (Datenblatt) + Backen bis zur Mitte des Bogens (CAD).
+- [x] **z** = Hand-E vom Flansch bis zur Fingerauflage (Datenblatt) + Backen bis zur Mitte des Bogens (CAD).
       2–3 mm Fehler sind unkritisch, die Backen zentrieren den Balg selbst.
-      Vorläufig 301 mm eingetragen – prüfen, sobald die Backen fertig sind.
+      Gemessen: Backenunterseite auf den Kistenboden (Höhe aus der Kalibrierung) → Flansch bis Unterseite
+      278,8 mm, Backenmitte 14,5 mm darüber → **z = 264,3 mm**
 - [x] **Schließrichtung prüfen:** Am Pendant im **Werkzeug**-Koordinatensystem joggen (TCP mit
       Drehung 0 aktiv). Bewegt sich der Greifer bei **+Y/−Y** in die Richtung, in der die Backen zufahren?
   - ja → Drehung `0, 0, 0`
