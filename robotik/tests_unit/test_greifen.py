@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+import config
 import szene
 from bin_picking.greifen import griffe_berechnen, teil_pruefen
 
@@ -12,7 +13,7 @@ def k():
 
 def test_griff_variante_0(k):
     g0, g180 = griffe_berechnen(szene.teil(k), k, szene.aufnahme(k))
-    assert np.allclose(g0.T_base_tcp[:3, 3], [32 - 25, 0, 17], atol=1e-6)
+    assert np.allclose(g0.T_base_tcp[:3, 3], [32 - config.GRIFF_ABSTAND_FUSS_MM, 0, 17], atol=1e-6)
     assert np.allclose(g0.T_base_tcp[:3, 2], [0, 0, -1])
     assert np.allclose(g0.T_base_tcp[:3, 0], [1, 0, 0])
     assert np.allclose(g0.T_tcp_teil[:3, 0], [1, 0, 0])    # Achse entlang Werkzeug-x

@@ -54,11 +54,11 @@ INTERPRETER_TIMEOUT_S = 60    # so lange darf ein Befehl dauern
 QUITTUNG_REGISTER = 19        # Ausgangsregister (int) für die Fertig-Meldung (nicht gleichzeitig mit PolyScopeBridge)
 
 # Griff (liegende Teile, von oben quer über den Balg) – MORGEN MIT DEN BACKEN ANPASSEN
-GRIFF_ABSTAND_FUSS_MM = 25     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt
+GRIFF_ABSTAND_FUSS_MM = 30     # Griffpunkt auf der Achse, so weit vom Fuß (große Öffnung) entfernt (Backenmitte; 25 war zu nah am Fuß)
 GRIFF_MAX_NEIGUNG = 25         # Grad: steilere Teile nicht greifen
 BACKE_BREITE_MM = 18           # Backe entlang der Teilachse (gemessen an den grünen Backen)
-BACKE_DICKE_MM = 8             # Backe quer (Materialstärke)
-OEFFNUNG_MM = 50               # lichte Weite zwischen den Backen, geöffnet
+BACKE_DICKE_MM = 60            # Backe quer, in Schließrichtung: Backen 60 und 52 mm, die dickere gilt für beide Seiten
+OEFFNUNG_MM = 46               # lichte Weite zwischen den Backen, geöffnet (CAD)
 FREIRAUM_TOLERANZ_MM = 10      # so viel darf im Backenbereich über dem Boden liegen
 FREIRAUM_MAX_ANTEIL = 0.03     # Anteil der Pixel, die höher sein dürfen (Rauschen)
 

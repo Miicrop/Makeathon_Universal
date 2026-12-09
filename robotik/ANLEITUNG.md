@@ -227,7 +227,7 @@ abgelehnt, bis sie hier neu gespeichert sind.
 - [ ] **`traeger_griff`** (Endlage: Roboter hält ein fertig aufgestecktes Teil):
   1. Ein Teil von Hand **ganz** auf den Träger stecken
   2. Greifer auf, Werkzeug **waagerecht** hinjoggen
-  3. Backen **mittig um den Balg**, ca. 25 mm über dem Fuß (`GRIFF_ABSTAND_FUSS_MM`)
+  3. Backen **mittig um den Balg**, **30 mm** über dem Fuß (Backenmitte, `GRIFF_ABSTAND_FUSS_MM`)
   4. Die **Nase zeigt vom Greifer weg** (liegt auf der dem Roboter abgewandten Seite)
   5. Greifer zu (am Pendant), dann `traeger_griff` speichern
 - [ ] Nach jedem Speichern auf die Warnung achten: „Controller-TCP weicht … mm ab“ → am Pendant ist ein
@@ -237,8 +237,8 @@ abgelehnt, bis sie hier neu gespeichert sind.
 ### Schritt 5 – Parameter anpassen (`robotik/config.py`, Abschnitt Bin-Picking)
 | Parameter | Bedeutung | Vorschlag |
 |---|---|---|
-| `GRIFF_ABSTAND_FUSS_MM` | Griffstelle auf der Achse, Abstand vom Fuß (wie beim Einlernen) | 25 |
-| `OEFFNUNG_MM`, `BACKE_BREITE_MM`, `BACKE_DICKE_MM` | Backenmaße für die Freiraumprüfung | 50 / 15 / 8 |
+| `GRIFF_ABSTAND_FUSS_MM` | Griffstelle auf der Achse, Abstand vom Fuß (wie beim Einlernen) | 30 |
+| `OEFFNUNG_MM`, `BACKE_BREITE_MM`, `BACKE_DICKE_MM` | Backenmaße für die Freiraumprüfung | 46 / 18 / 60 (Backen 60 und 52 mm, die dickere gilt für beide Seiten) |
 | `DORN_HUB_MM` | Weg beim Aufstecken (Start so weit über der Endlage) | Dornhöhe + 10 |
 | `ANFAHRT_MM` | so weit über dem Griff wird angefahren | 80 |
 | `TRAEGER_ANFAHRT_SEKTOR` | erlaubte Richtungen am Träger (Grad, Base), z. B. Seite zum Gestell sperren | (-180, 180) = alle |
